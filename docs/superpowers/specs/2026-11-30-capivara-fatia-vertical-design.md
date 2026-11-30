@@ -1,0 +1,440 @@
+# Capivara — Fatia vertical (Fase 0) — Design
+
+Data: 2026-11-30
+Fonte de requisitos: Notion, "🦫 Capivara — Agente de Análise de Documentos e Contratos (RH/Jurídico)"
+Status: aguardando aprovação
+
+---
+
+## 1. Intenção e o porquê
+
+Capivara analisa contratos (começando por NDA) e devolve: partes identificadas,
+prazos, valores, cláusulas críticas, validação cadastral contra fontes públicas
+brasileiras e um score de risco auditável.
+
+O porquê, conforme a página: **projeto de portfólio/estudo**, com recorte
+brasileiro deliberado (CNPJ/CEP/CPF e APIs públicas nacionais) como diferencial
+contra ferramentas genéricas de CLM.
+
+Esta fatia vertical existe para responder, com código rodando, a pergunta mais
+caras do projeto: **dá para extrair prazos, valores e cláusulas de um NDA com
+confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
+(agenda, dashboard, módulo RH, enterprise) depende dessa resposta.
+
+## 2. Objetivos
+
+1. Um NDA em PDF entra; sai um registro persistido com partes, vigência,
+   valores, cláusulas analisadas, validação cadastral e score com breakdown.
+2. Toda informação extraída pelo LLM carrega **trecho de origem verificável** no
+   texto do documento. Trecho que não casa com o PDF é marcado como não
+   ancorado e força revisão humana.
+3. Score reproduzível: dado o mesmo input e as mesmas respostas de API, o score
+   e o breakdown são idênticos. Pesos e penalidades vêm de configuração versionada,
+   não de código espalhado.
+4. Suíte de testes que roda sem gastar token e sem internet (respostas de LLM e
+   de BrasilAPI gravadas como fixtures), mais um teste ao vivo opcional.
+5. Nenhum dado sensível legível em repouso: documento em blob storage cifrado
+   pela aplicação, campos sensíveis cifrados em coluna, CPF só mascarado e
+   com hash, e um caminho de expurgo que funciona destruindo a chave (D15/D16).
+
+## 3. Não-objetivos (ficam para fases seguintes)
+
+- Frontend de qualquer tipo. Decisão do usuário: **só API + testes**.
+- Envio real de e-mail/alerta. As linhas de alerta são calculadas e persistidas;
+  nada é despachado.
+- Celery/RabbitMQ. Processamento assíncrono usa `BackgroundTasks` do FastAPI.
+- OCR de documento escaneado.
+- Módulo avançado de due diligence (CNJ Datajud, Portal da Transparência) e todo
+  o fluxo de consentimento. O schema nasce preparado; o código não existe.
+- Multiusuário, autenticação, permissões. Uma organização e um usuário
+  semeados, sem login.
+- KMS/Key Vault de verdade. A KEK vem de variável de ambiente, atrás de um
+  Protocol — ver a dívida declarada em D15.
+- Tipos de contrato além de NDA.
+
+## 4. Anti-objetivos (fracasso mesmo que funcione tecnicamente)
+
+- **Score caixa-preta.** Um número sem breakdown por dimensão, com os fatores
+  exatos e a fonte de cada penalidade, é fracasso — contraria o art. 20 da LGPD
+  e o posicionamento do produto.
+- **Extração que o usuário tem de conferir inteira à mão.** Se não há como saber
+  de onde veio um valor, o produto não economizou trabalho.
+- **Dado sensível legível em repouso.** CPF em coluna própria, PDF em texto
+  claro no storage, camada de texto ou trecho de origem sem cifra. O produto
+  trata dado de terceiro por natureza; vazar isso num projeto de portfólio é o
+  pior resultado possível. Ver D15.
+- **Parecer consultoria jurídica.** Toda saída carrega disclaimer de triagem.
+
+## 5. Restrições
+
+| Restrição | Origem | Consequência |
+|---|---|---|
+| Python 3.14.4 é o interpretador do sistema | ambiente local | Projeto fixa **3.12** via `uv`; wheels de PDF/cripto ainda não cobrem 3.14 de forma confiável |
+| Credencial Anthropic a configurar | `ANTHROPIC_API_KEY` vazia, `ant` ausente, sem profile em `~/.config/anthropic`; o usuário vai configurar | A chave entra antes da etapa de prompt; fixtures são **gravadas de corrida real** (ver D17) |
+| BrasilAPI sem SLA, mantida pela comunidade | página do Notion | Timeout curto, cache local por CNPJ/CEP, falha de rede vira dimensão cadastral "indeterminada", nunca score otimista |
+| **BrasilAPI não tem endpoint de CPF** | verificação do catálogo da API | Ver §9, decisão D3 — a página do Notion afirma validação de CPF via BrasilAPI; isso não existe |
+| Conta GitHub do projeto: `RanierDalton` | usuário | Token ativo no `gh` não tem escopo `workflow`; CI via Actions precisa de escopo adicional ou push manual do arquivo |
+
+## 6. Abordagens consideradas
+
+### 6.1 Escopo do jumpstart (decidido pelo usuário)
+
+| Abordagem | Troca |
+|---|---|
+| **Fatia vertical** ← escolhida | Pouca infra, responde a pergunta de risco (alucinação do LLM) na primeira semana. Deixa a base menos arrumada. |
+| Scaffold completo | Base pronta (Celery, Docker, CI, 13 entidades migradas) e nenhuma pergunta de produto respondida. |
+
+Dentro da fatia, o usuário escolheu **só API + testes** sobre "API + tela mínima"
+e "CLI + API": frontend não entra agora.
+
+### 6.2 Como o PDF chega ao modelo
+
+| Abordagem | Troca |
+|---|---|
+| **PDF nativo como `document` block + camada de texto extraída localmente** ← escolhida | O modelo vê o layout (tabelas, assinaturas, numeração de cláusula); a camada de texto local serve de gabarito para verificar os trechos citados. Duas leituras do mesmo arquivo, custo um pouco maior. |
+| Só texto extraído com `pypdf`, prompt de texto | Mais barato e simples, mas perde layout — e layout é justamente onde vigência e multa costumam estar (tabelas, anexos). |
+| Pipeline de OCR (Tesseract/Textract) antes do LLM | Necessário para escaneado, irrelevante para NDA digital. Custo de setup alto agora, ganho zero nesta fatia. |
+
+### 6.3 Como garantir que o valor extraído está no documento
+
+| Abordagem | Troca |
+|---|---|
+| **Campo `trecho_fonte` no schema + verificação por casamento de string na camada de texto** ← escolhida | Determinístico, barato, sem beta de API, e o trecho fica persistido para a tela de revisão futura. O modelo pode parafrasear e furar a verificação — isso é tratado como sinal, não como erro. |
+| API de Citations (`citations: {enabled: true}`) | Provenance com índice de caractere e página, vindo do servidor. Mas é **incompatível com `output_config.format`** (retorna 400), o que custaria a saída estruturada — a espinha do pipeline. |
+| Segunda chamada ao LLM como verificador | Mais cobertura semântica, dobra custo e latência, e um LLM validando outro não é evidência auditável. |
+
+### 6.4 Assincronia
+
+| Abordagem | Troca |
+|---|---|
+| **`BackgroundTasks` + coluna `status` no contrato** ← escolhida | Zero infra extra, suficiente para um worker. Perde a tarefa se o processo cair. |
+| Celery + RabbitMQ | Retry e durabilidade de verdade; dois serviços a mais para provar nada nesta fatia. |
+
+## 7. Arquitetura
+
+```
+POST /contratos (multipart: arquivo PDF, tipo=NDA)
+   │  cifra o arquivo (DEK do contrato), sobe ao blob store, cria contrato
+   │  status=recebido
+   │  agenda BackgroundTask
+   └─> 202 {id, status}
+
+BackgroundTask: pipeline
+   1. extrair camada de texto (pypdf)           -> texto_gabarito
+   2. extração estruturada (Anthropic, messages.parse, PDF base64)
+                                                -> ExtracaoNDA (Pydantic)
+   3. verificar ancoragem de cada trecho_fonte contra texto_gabarito
+                                                -> ancorado | nao_ancorado
+   4. validação cadastral (BrasilAPI CNPJ/CEP, dígito verificador de CPF)
+                                                -> validacoes_cadastrais
+   5. análise de cláusulas vs. checklist de NDA  -> analises_clausulas
+   6. score (cadastral + contratual, pesos renormalizados)
+                                                -> scores_risco + breakdown
+   7. derivar alertas de vigência/renovação      -> alertas (não despachados)
+   8. status = aguardando_revisao | concluido | erro
+
+GET /contratos/{id}        -> contrato + extração + validações + score + alertas
+GET /contratos/{id}/score  -> score com breakdown completo
+POST /contratos/{id}/revisao -> confirma ou corrige campos/cláusulas (D14)
+DELETE /contratos/{id}      -> expurga: apaga blob, destrói DEK (D15)
+GET  /healthz
+```
+
+Camadas: `api/` (rotas, schemas de request/response) → `services/` (pipeline,
+score, validação) → `adapters/` (Anthropic, BrasilAPI, storage) → `db/`
+(modelos SQLAlchemy, migrações Alembic). Adapters atrás de Protocol, para que o
+teste injete fake sem monkeypatch.
+
+## 8. Stack
+
+| Peça | Escolha | Nota |
+|---|---|---|
+| Runtime | Python 3.12, gerenciado por `uv` | `uv` não está instalado; a instalação entra no plano |
+| Web | FastAPI + Uvicorn | conforme a página |
+| Validação | Pydantic v2 | mesmos modelos servem de schema de saída estruturada |
+| ORM / migração | SQLAlchemy 2.0 + Alembic | |
+| Banco | Postgres 16 em `docker-compose` | Docker 29 presente; `jsonb` e `uuid` são usados de fato |
+| LLM | Anthropic SDK, `claude-opus-5-5` | `messages.parse()` com modelo Pydantic; `fallbacks: "default"` + beta `server-side-fallback-2026-07-01` para o caso de recusa |
+| PDF | `pypdf` para camada de texto | PDF vai inteiro ao modelo como `document` base64 |
+| Blob storage | MinIO em `docker-compose`, atrás de Protocol `BlobStore` | fala S3; troca por S3/Azure sem tocar no pipeline (D16) |
+| Criptografia | `cryptography` (AES-256-GCM), envelope com DEK por contrato | KEK via Protocol `KeyProvider`; em dev, variável de ambiente (D15) |
+| HTTP | `httpx` | BrasilAPI, timeout 5s, 1 retry |
+| Teste | `pytest`, `pytest-asyncio`, `respx` | fixtures gravadas; `@pytest.mark.live` para o teste pago |
+| PDF sintético | `reportlab` | gera os NDAs de teste, sem documento real no repositório |
+
+Custo estimado por NDA de 8 páginas: ~12k tokens de entrada, ~2k de saída →
+cerca de US$ 0,09 em `claude-opus-5-5`. `claude-haiku-5-5` fica como opção para
+volume, depois de medido contra a mesma suíte.
+
+## 9. Decisões que fecham lacunas da especificação
+
+As três primeiras são correções: a página do Notion, como está, não fecha.
+
+**D1 — Direção do score (bug na especificação).** A página define cada dimensão
+"partindo de 100 pontos e sofrendo penalidades", e ao mesmo tempo faixas em que
+`< 30` é risco baixo e `> 85` é crítico. As duas coisas não convivem: um
+contrato impecável somaria 100 e cairia em "crítico".
+
+Decisão: **cada dimensão é pontuação de risco, começando em 0 e acumulando as
+penalidades descritas, com teto em 100.** As faixas da página passam a valer
+sem alteração. Em código: `risco_cadastral`, `risco_judicial`, `risco_sancoes`,
+`risco_contratual`. Os nomes de coluna da página (`score_cadastral` etc.) são
+mantidos no banco para não divergir do modelo documentado, com comentário
+explicitando a semântica.
+
+**D2 — Pesos na Fase 0.** Sem Datajud e sem Portal da Transparência, só existem
+duas das quatro dimensões. Renormalizar sobre os pesos da página
+(0,15 cadastral + 0,30 contratual = 0,45):
+
+```
+risco_composto_fase0 = (0,15 × risco_cadastral + 0,30 × risco_contratual) / 0,45
+                     = 0,333 × risco_cadastral + 0,667 × risco_contratual
+```
+
+`risco_judicial` e `risco_sancoes` ficam nulos, e o breakdown registra
+explicitamente `dimensoes_ausentes: ["judicial", "sancoes"]` e os pesos usados.
+Um score da Fase 0 nunca é comparável a um da Fase 1; o breakdown carrega
+`versao_modelo_score: "fase0.1"` para que isso seja detectável depois.
+
+**D3 — CPF.** BrasilAPI não tem endpoint de CPF (o catálogo cobre CNPJ, CEP,
+bancos, feriados, IBGE, FIPE, DDD, entre outros; CPF não está lá), e a consulta
+oficial da Receita exige captcha. A página afirma validação de CPF via
+BrasilAPI — não é possível.
+
+Decisão: CPF recebe **validação de dígito verificador offline** (formato +
+algoritmo), nada mais. A resposta da API marca `fonte: "algoritmo_local"` e
+`situacao_cadastral: null`, para não sugerir confirmação oficial. Na dimensão
+cadastral, CPF com dígito inválido penaliza; CPF válido não dá crédito.
+
+**D4 — CPF em repouso.** Não se guarda CPF em texto claro. Grava-se
+`cpf_mascarado` (`***.***.789-00`) para exibição e `cpf_hash`
+(HMAC-SHA256 com pepper de ambiente) para reconhecer a mesma parte entre
+contratos. O CNPJ, por ser dado público de pessoa jurídica, fica em claro.
+
+**D5 — Trecho não ancorado.** Campo cujo `trecho_fonte` não é encontrado na
+camada de texto (comparação normalizada: minúsculas, espaços colapsados,
+acentos preservados) não é descartado nem aceito: vai para o banco com
+`ancoragem: "nao_ancorado"`, entra na lista de revisão obrigatória, e o contrato
+termina em `status = aguardando_revisao`. PDF sem camada de texto (escaneado)
+sai como `erro` com motivo explícito — OCR é fase seguinte.
+
+**D6 — Cláusulas críticas sempre revisadas.** Conforme a página, vigência,
+renovação e multa exigem revisão humana no MVP. Independente da ancoragem,
+esses três campos nascem `revisado_por_humano = false`, e o contrato só chega a
+`concluido` depois de `POST /contratos/{id}/revisao`.
+
+**D7 — Checklist de NDA.** Cláusulas verificadas: definição de informação
+confidencial, exceções à confidencialidade, prazo de vigência, prazo de sigilo
+pós-término, obrigação de devolução/destruição, penalidade por descumprimento,
+foro/lei aplicável, cessão e sucessão. Cada uma: presente/ausente/ambígua, com
+trecho. O checklist e as penalidades vivem em `config/score_nda.yaml`,
+versionado.
+
+**D8 — Entidades nesta fatia.** `organizacoes` (uma, semeada), `contratos`,
+`partes`, `validacoes_cadastrais`, `analises_clausulas`, `scores_risco`,
+`alertas`. As seis restantes do modelo da página (`usuarios`,
+`consentimentos`, `processos_judiciais`, `sancoes` e o que o módulo avançado
+pedir) não são criadas agora. Chaves e nomes seguem o modelo documentado, para
+que as migrações seguintes sejam aditivas.
+
+**D9 — Falha de validação externa não melhora o score.** BrasilAPI fora do ar
+não é "cadastro válido". A validação fica `situacao: "indeterminada"`, a
+dimensão cadastral assume a penalidade de dado não confirmado, e o breakdown
+registra o erro e o horário. Cache local de 24h por CNPJ/CEP reduz a exposição.
+
+**D10 — Disclaimer na resposta.** Todo payload com score carrega um campo
+`aviso` fixo, dizendo que a análise é triagem automatizada e não substitui
+avaliação jurídica.
+
+**D11 — Tabela de penalidades.** A página do Notion dá quatro penalidades
+nominais; o checklist de nove cláusulas de D7 precisa de valor para cada uma.
+Abaixo, a tabela completa. `[N]` = valor que vem da página; `[d]` = derivado por
+mim a partir da criticidade da cláusula no contexto de NDA. Tudo vive em
+`config/score_nda.yaml`, e cada linha do breakdown cita a regra que aplicou.
+
+Dimensão **cadastral** (risco 0–100, teto 100):
+
+| Condição | Risco | Origem |
+|---|---|---|
+| CNPJ com situação cadastral ≠ ATIVA | 100 (satura) | `[N]` "zera a dimensão" |
+| CNPJ ou CPF com dígito verificador inválido | 100 (satura) | `[N]` |
+| Razão social do contrato divergente da Receita | +20 | `[N]` faixa −15 a −20, topo por ser identidade da parte |
+| CEP do contrato divergente do endereço do CNPJ | +15 | `[N]` faixa −15 a −20, base por ser dado acessório |
+| Dado não confirmado (BrasilAPI indisponível, ver D9) | +25 | `[d]` |
+
+Dimensão **contratual** (risco 0–100, teto 100):
+
+| Cláusula ausente | Risco | Origem |
+|---|---|---|
+| Definição de informação confidencial | +20 | `[d]` define o objeto; sem ela o NDA não tem o que proteger |
+| Prazo de vigência | +20 | `[d]` crítica por D6 |
+| Rescisão | +15 | `[N]` |
+| Penalidade por descumprimento | +15 | `[d]` |
+| Prazo de sigilo pós-término | +15 | `[d]` sem ela o sigilo morre com o contrato |
+| Obrigação de devolução/destruição | +10 | `[d]` |
+| Exceções à confidencialidade | +10 | `[d]` |
+| Foro / lei aplicável | +10 | `[d]` |
+| Cessão e sucessão | +5 | `[d]` |
+
+| Outros fatores contratuais | Risco | Origem |
+|---|---|---|
+| Multa desproporcional ou sem teto | +20 | `[N]` |
+| Cláusula ambígua em ponto crítico | metade do valor de ausente, teto agregado 30 | `[N]` (−10 cada, teto −30) |
+
+**D12 — Faixas.** Da página, com os limites fechados explicitados:
+baixo `< 30`; médio `30 ≤ x ≤ 60`; alto `60 < x ≤ 85`; crítico `> 85`.
+Comportamento por faixa conforme a página: alto aciona revisão humana
+obrigatória, crítico bloqueia. Nesta fatia não há assinatura a bloquear, então
+"bloqueia" se traduz em `status = aguardando_revisao` com
+`bloqueio_critico: true` no payload.
+
+**D13 — Quatro correções no modelo de dados da página.**
+
+1. **`scores_risco` precisa de `contrato_id`.** A página amarra o score à parte,
+   para reaproveitar histórico entre contratos — correto para cadastral,
+   judicial e sanções. Mas `score_contratual` e o composto são propriedades do
+   *contrato*: a mesma empresa em dois contratos tem risco contratual diferente.
+   A tabela ganha `contrato_id` ao lado de `parte_id`; as dimensões reaproveitáveis
+   continuam consultáveis por parte.
+2. **`usuarios` entra na fatia.** `analises_clausulas.revisor_id` referencia
+   `usuarios` no modelo da página, e D14 exige trilha de auditoria com autor.
+   Sem autenticação nesta fatia, cria-se um usuário semeado ("revisor padrão"),
+   para que a FK e a trilha sejam honestas em vez de decorativas.
+3. **Falta tabela para os campos extraídos.** O modelo da página não tem onde
+   guardar vigência, valores, multa, trecho de origem e estado de ancoragem —
+   `contratos` não tem essas colunas e `analises_clausulas` é só o checklist.
+   Entra `campos_extraidos` (extensão minha ao modelo documentado).
+4. **A página diz "13 entidades" nos próximos passos, mas o diagrama tem 11.**
+   Trato 11 como a verdade.
+
+**D14 — Revisão corrige, não só atesta.** Decisão do usuário.
+`POST /contratos/{id}/revisao` aceita, por campo ou cláusula, um veredito
+(`confirmado` | `corrigido`) e, quando corrigido, o valor novo.
+Consequências: `campos_extraidos` tem `valor_extraido` e `valor_corrigido`
+separados (o que o modelo disse nunca é sobrescrito); toda alteração gera linha
+em `revisoes` (autor, objeto, valor antes, valor depois, timestamp); e
+`scores_risco` é **append-only** — correção gera novo cálculo, nunca `UPDATE`.
+Cada linha de score grava `versao_modelo_score` e `hash_config_score`
+(hash do `score_nda.yaml` usado), para que "mesmo input ⇒ mesmo score" continue
+verificável depois de o config mudar. O score corrente é a linha mais recente.
+
+**D15 — Criptografia e anonimização.** Instrução do usuário, e substitui a
+resposta anterior de postergar retenção. Dado sensível não fica legível em
+repouso em lugar nenhum:
+
+- **Envelope encryption.** Uma DEK AES-256-GCM por contrato, embrulhada por uma
+  KEK. Em desenvolvimento a KEK vem de variável de ambiente
+  (`CAPIVARA_KEK`); o acesso à KEK fica atrás de um Protocol `KeyProvider`, para
+  que KMS/Key Vault entre sem mexer no resto. **Dívida declarada:** KEK em
+  variável de ambiente não é equivalente a HSM — está registrado aqui como
+  consciente, não como pronto para produção.
+- **Cifrado em repouso:** o PDF original, a `texto_gabarito`, os
+  `trecho_fonte`, os valores extraídos e corrigidos, e o payload bruto de
+  resposta do LLM.
+- **Em claro:** CNPJ e razão social (dado público de pessoa jurídica), datas,
+  score, breakdown e nomes de cláusula — é o que o breakdown precisa expor para
+  ser auditável.
+- **CPF nunca existe em coluna própria**, nem cifrado: só `cpf_mascarado` para
+  exibição e `cpf_hash` (HMAC-SHA256 com pepper de ambiente) para reconhecer a
+  mesma parte entre contratos, mantendo D4.
+- **Pseudonimização.** Cada parte recebe `parte_ref` estável e derivada
+  (HMAC), que é a chave usada em histórico e em qualquer agregação de risco.
+  Consultar risco por parte não exige ler identidade.
+- **Mascaramento na saída.** As respostas da API devolvem CPF mascarado sempre,
+  sem exceção nesta fatia (não há autenticação para autorizar o contrário).
+  Trecho de origem que contenha padrão de CPF sai com os dígitos mascarados.
+- **Retenção.** `contratos` ganha `retencao_ate` e existe
+  `DELETE /contratos/{id}`, que apaga o blob, destrói a DEK e mantém o registro
+  com `status = expurgado` (sem conteúdo). Destruir a DEK torna o restante
+  ilegível, o que é o mecanismo de expurgo.
+
+**D16 — Documento vai para blob storage.** Instrução do usuário; `./storage`
+local sai. Adapter `BlobStore` (Protocol) com `put`/`get`/`delete` por chave
+opaca. Nesta fatia, **MinIO no `docker-compose`**, por falar S3 e rodar offline
+no teste; S3 ou Azure Blob entram trocando a implementação, sem tocar no
+pipeline. O arquivo é **cifrado pela aplicação antes do upload** (D15), de modo
+que o bucket nunca vê texto claro — criptografia do provedor, quando houver,
+é camada adicional, não a principal. `contratos.arquivo_url` guarda a chave do
+blob, não URL assinada.
+
+**D17 — Chave de API e fixtures.** O usuário vai configurar a chave. Logo as
+fixtures de LLM são **gravadas de uma corrida real** (provam o shape real da
+resposta), `pytest -m live` fica no pronto-quando, e o trabalho de prompt — a
+parte mais arriscada da fatia — começa dentro desta fatia. Guarda de custo:
+`pytest -m live` roda no máximo 3 NDAs por execução, e o adapter registra tokens
+e custo por análise, somando no fim da suíte.
+
+**D18 — Contrato sem dado cadastral.** NDA entre duas pessoas físicas, ou sem
+CNPJ identificado, não tem dimensão cadastral. `risco_cadastral` fica nulo,
+`dimensoes_ausentes` passa a `["cadastral", "judicial", "sancoes"]` e a
+renormalização de D2 roda de novo sobre contratual sozinho — o composto vira
+100% contratual. Isso é registrado no breakdown, porque um score assim não é
+comparável ao de um contrato com empresa. Parte com só CPF carrega pouco sinal
+cadastral por força de D3, e isso é intencional e visível no payload.
+
+**D19 — Regras de alerta.** Dois tipos nesta fatia:
+`vigencia_fim` (gatilhos em 90, 60 e 30 dias antes do fim) e
+`janela_denuncia` (prazo para denunciar antes da renovação automática; usa o
+prazo de aviso do próprio contrato quando extraído, e 30 dias como padrão
+quando o contrato é omisso — registrando qual dos dois foi usado). Alerta
+derivado de data ainda não revisada nasce `status = provisorio` e passa a
+`ativo` quando a revisão de D14 confirma a data. Nada é despachado (§3);
+`canal` é persistido como `nenhum`.
+
+**D20 — Uma chamada ao LLM.** Extração e checklist de cláusulas saem da mesma
+chamada, num só modelo `ExtracaoNDA` — a rejeição de "segunda chamada" em §6.3
+era sobre verificação, mas vale aqui pelo mesmo motivo de custo e latência. A
+estimativa de custo de §8 pressupõe isso.
+
+## 10. Modelo de dados da fatia
+
+Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
+correções de D13 e as adições de D14/D15 marcadas.
+
+| Tabela | Colunas além de `id` |
+|---|---|
+| `organizacoes` | `nome`, `cnpj` |
+| `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+ |
+| `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social`, `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+ |
+| `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `revisado_por_humano`, `revisor_id`, `revisado_em` |
+| `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |
+| `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `risco_detectado`, `revisado_por_humano`, `revisor_id` |
+| `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
+| `alertas` | `contrato_id`, `tipo`, `data_alvo`, `status`, `canal` |
+| `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
+
+`+` = não está no diagrama da página. `🔒` = cifrado em repouso por D15.
+As colunas `score_*` guardam **risco** (D1), não saúde. Não criadas nesta fatia:
+`consentimentos`, `processos_judiciais`, `sancoes`.
+
+## 11. O que fica a cargo de quem implementa
+
+- Organização interna de pacotes e nomes de módulo.
+- Formato exato do `breakdown` em `jsonb`, desde que cada penalidade registre
+  fator, valor, fonte e dimensão.
+- Estratégia de normalização de texto na verificação de ancoragem, desde que
+  tolere diferença de espaço e quebra de linha e não tolere paráfrase.
+- Como as fixtures de LLM são gravadas e regravadas.
+- Mensagens de erro e códigos HTTP além dos já citados.
+
+## 12. Pronto quando
+
+1. `docker compose up` sobe Postgres e MinIO; `alembic upgrade head` cria o schema.
+2. `POST /contratos` com um NDA sintético retorna 202; segundos depois
+   `GET /contratos/{id}` traz partes com CNPJ validado, vigência com trecho de
+   origem, cláusulas do checklist e score com breakdown.
+3. `pytest` passa sem rede e sem chave de API.
+4. `pytest -m live` passa com chave real contra três NDAs sintéticos distintos.
+5. Um NDA adulterado (valor de multa trocado no PDF depois da extração, ou
+   trecho inventado na fixture) resulta em `nao_ancorado` e
+   `aguardando_revisao` — o teste prova isso.
+6. Um teste lê o objeto direto do MinIO e a linha direto do Postgres e prova
+   que não há PDF em texto claro, nem `texto_gabarito` ou `trecho_fonte`
+   legíveis, nem CPF em dígito nenhum fora de `cpf_mascarado`.
+7. `POST /contratos/{id}/revisao` corrigindo a multa gera: linha nova em
+   `revisoes`, score novo em `scores_risco` (a linha antiga intacta), e
+   `concluido`. Um teste compara os dois scores e o breakdown de cada um.
+8. `DELETE /contratos/{id}` deixa o contrato em `expurgado`, o blob ausente, e
+   uma tentativa de decifrar o que restou falha.
+9. `README.md` explica como rodar, e `docs/` guarda esta decisão.
