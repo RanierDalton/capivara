@@ -26,6 +26,7 @@ StatusContrato = sa.Enum(
 )
 TipoPessoa = sa.Enum("PJ", "PF", name="tipo_pessoa")
 Ancoragem = sa.Enum("ancorado", "nao_ancorado", name="ancoragem")
+Conferencia = sa.Enum("confere", "diverge", "nao_verificavel", name="conferencia_valor")
 Presenca = sa.Enum("presente", "ausente", "ambigua", name="presenca_clausula")
 FonteValidacao = sa.Enum("brasilapi", "algoritmo_local", name="fonte_validacao")
 SituacaoCadastral = sa.Enum(
@@ -110,6 +111,7 @@ class CampoExtraido(Base):
     trecho_fonte: Mapped[Cifrado | None]
     pagina: Mapped[int | None]
     ancoragem: Mapped[str | None] = mapped_column(Ancoragem)
+    conferencia: Mapped[str | None] = mapped_column(Conferencia)  # valor contra o trecho (D22)
     revisado_por_humano: Mapped[bool] = mapped_column(server_default=sa.false())
     revisor_id: Mapped[UUID | None] = fk("usuarios")
     revisado_em: Mapped[Momento | None]

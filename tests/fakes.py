@@ -1,6 +1,7 @@
 """Implementações em memória dos Protocols, para testar sem rede."""
 
 from capivara.adapters.blob import BlobNaoEncontrado
+from capivara.adapters.extrator import ResultadoExtracao
 
 
 class FakeBlobStore:
@@ -24,3 +25,15 @@ class FakeBlobStore:
 
     def vazio(self) -> bool:
         return not self._objetos
+
+
+class ExtratorFake:
+    """Devolve sempre o mesmo resultado e conta as chamadas."""
+
+    def __init__(self, resultado: ResultadoExtracao) -> None:
+        self._resultado = resultado
+        self.chamadas = 0
+
+    def extrair(self, pdf: bytes) -> ResultadoExtracao:
+        self.chamadas += 1
+        return self._resultado

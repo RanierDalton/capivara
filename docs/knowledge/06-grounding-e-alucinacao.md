@@ -23,7 +23,7 @@ O modelo lê um NDA e responde "multa de R$ 90.000,00". O contrato diz R$ 50.000
 
 Cada item extraído traz um `trecho_fonte`. O `pypdf` lê o mesmo PDF por um caminho independente do modelo, e `verificar_ancoragem` (`src/capivara/servicos/ancoragem.py:16`) procura o trecho nesse texto.
 
-**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:41`) desfaz isso dos dois lados. Números e palavras ficam intactos.
+**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:48`) desfaz isso dos dois lados. Números e palavras ficam intactos.
 
 **Bordas protegidas.** Uma busca simples diria que "R$ 5.000" está em "R$ 5.000.000,00". Está mesmo, como sequência de caracteres, e é o erro que mais custaria. O trecho não pode começar nem terminar no meio de uma palavra ou número:
 
@@ -54,7 +54,7 @@ if alvo[-1].isdigit():
 
 ## Armadilhas do dia a dia
 
-- **Citação verdadeira, valor errado.** A ancoragem prova que o trecho existe, não que o valor foi lido corretamente dele. O modelo pode citar "multa de R$ 50.000,00" e preencher 5000. Hoje só a revisão humana pega isso.
+- **Citação verdadeira, valor errado.** A ancoragem prova que o trecho existe, não que o valor foi lido corretamente dele. O modelo pode citar "multa de R$ 50.000,00" e preencher 5000. A conferência de valor, em `src/capivara/servicos/conferencia.py:88`, cobre datas, prazos e quantias; campos interpretativos continuam com a revisão humana.
 - **Citação verdadeira, contexto errado.** O trecho "não se aplica multa de..." ancora mesmo se o modelo omitir o "não".
 - **Cláusula que atravessa a página.** O rodapé entra no meio do texto extraído e o trecho não ancora. Cai em revisão, o que é seguro, mas em contratos longos pode gerar trabalho demais.
 - **PDF com texto embaralhado.** Duas colunas e tabelas podem sair fora de ordem no `pypdf`, enquanto o modelo lê a página corretamente.

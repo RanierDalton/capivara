@@ -13,7 +13,7 @@
 ## Global Constraints
 
 - Python **3.12** fixado no `pyproject.toml` (`requires-python = ">=3.12,<3.13"`). O interpretador do sistema é 3.14.4 e não deve ser usado.
-- Modelo LLM: exatamente `claude-opus-5-5`. Chamadas usam `client.messages.parse()` com `fallbacks="default"` e `betas=["server-side-fallback-2026-07-01"]`.
+- Modelo LLM: exatamente `claude-opus-5-5`. Chamadas usam `client.beta.messages.create()` (D22) com `fallbacks="default"` e `betas=["server-side-fallback-2026-07-01"]`.
 - As colunas `score_*` guardam **risco** (0 = limpo, 100 = pior), não saúde — D1 do spec.
 - Pesos da Fase 0: `risco_composto = 0.333 × risco_cadastral + 0.667 × risco_contratual`, renormalizados de 0,15/0,30 sobre 0,45 (D2). `risco_judicial` e `risco_sancoes` ficam `NULL`.
 - Faixas: baixo `< 30`; médio `30 ≤ x ≤ 60`; alto `60 < x ≤ 85`; crítico `> 85` (D12).
@@ -30,7 +30,7 @@
 Classes de entrada que o spec implica e nenhuma tarefa exercita por si. Cada linha ganhou teste na tarefa indicada.
 
 1. **Arquivo que não é PDF** (`.exe` renomeado, PDF truncado) → `400` com motivo, nada persistido, nenhum blob órfão. → Tarefa 9.
-2. **PDF acima do limite da API Anthropic** (32 MB ou 600 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
+2. **PDF acima do limite da API Anthropic** (23 MB de PDF, que viram 32 MB em base64, ou 600 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
 3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nos oito primeiros dígitos) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
 4. **Vigência sem data base calculável** ("12 (doze) meses a contar da assinatura", sem data de assinatura no documento) → campo fica sem `data_alvo`, marcado para revisão; o sistema não inventa data nem gera alerta a partir de data imaginada. → Tarefas 5 e 8.
 5. **KEK ausente, vazia ou trocada** → falha explícita na subida ou na leitura, nunca gravação em claro silenciosa nem exceção genérica de biblioteca. → Tarefa 2.
@@ -375,12 +375,13 @@ git commit -m "feat: camada de texto, normalizacao e verificacao de ancoragem"
 - Produces:
   - `ExtracaoNDA` (Pydantic): `partes: list[ParteExtraida]`, `campos: list[CampoExtraidoLLM]`, `clausulas: list[ClausulaAvaliada]`
   - `ParteExtraida`: `tipo_pessoa` (`PJ`|`PF`), `nome_razao_social`, `documento` (CNPJ ou CPF, só dígitos/alfanumérico), `papel_contrato`, `cep`, `trecho_fonte`, `pagina`
-  - `CampoExtraidoLLM`: `campo` (enum: `vigencia_inicio`, `vigencia_fim`, `vigencia_meses`, `prazo_sigilo_meses`, `prazo_aviso_denuncia_dias`, `valor_multa`, `multa_tem_teto`), `valor: str | None`, `trecho_fonte`, `pagina`
+  - `CampoExtraidoLLM`: `campo` (enum: `vigencia_inicio`, `vigencia_fim`, `vigencia_meses`, `renovacao_automatica`, `prazo_sigilo_meses`, `prazo_aviso_denuncia_dias`, `valor_multa`, `multa_tem_teto`), `valor: str | None`, `trecho_fonte`, `pagina`
   - `ClausulaAvaliada`: `clausula_tipo` (as 9 de D7), `presente: Literal["presente","ausente","ambigua"]`, `risco_detectado: str | None`, `trecho_fonte`, `pagina`
   - `class Extrator(Protocol)`: `extrair(pdf: bytes) -> ResultadoExtracao`
   - `ResultadoExtracao`: `extracao: ExtracaoNDA`, `tokens_entrada: int`, `tokens_saida: int`, `custo_usd: Decimal`, `payload_bruto: str`
   - `ExtratorAnthropic(settings) -> Extrator`; `ExtratorFake(resultado) -> Extrator` em `tests/fakes.py`
-  - `PdfGrandeDemais(Exception)` com os limites 32 MB / 600 páginas
+  - `PdfGrandeDemais(Exception)` com os limites 23 MB / 600 páginas (`verificar_limites`, reutilizável na entrada da API)
+  - `conferir_valor(campo, valor, trecho) -> Literal["confere","diverge","nao_verificavel"]` em `servicos/conferencia.py` (D22)
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -413,7 +414,7 @@ def test_custo_e_calculado_dos_tokens_reportados():
 
 - [ ] **Step 3: Implementar esquema, prompt e adapter**
 
-`ExtratorAnthropic.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada; manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.messages.parse(output_format=ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
+`ExtratorAnthropic.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada; manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.beta.messages.create(output_config com o schema de ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -593,6 +594,8 @@ def test_vigencia_sem_data_base_nao_gera_alerta(campos_sem_data_base):
     # Review Focus 4: nao inventa data de assinatura
     assert derivar_alertas(campos_sem_data_base, revisados=True, hoje=...) == []
 
+def test_sem_renovacao_automatica_nao_ha_janela_de_denuncia(): ...   # D22
+
 def test_canal_e_sempre_nenhum(): ...
 ```
 
@@ -621,7 +624,7 @@ git commit -m "feat: derivacao de alertas de vigencia e janela de denuncia"
 
 **Interfaces:**
 - Consumes: todas as tarefas anteriores pelos Protocols (`BlobStore`, `Extrator`, `ClienteCadastral`, `KeyProvider`).
-- Produces: `processar(contrato_id, deps) -> None` (os oito passos do spec §7); rotas `POST /contratos` → `202 {id, status}`, `GET /contratos/{id}`, `GET /contratos/{id}/score`, `GET /healthz`; `LIMITE_BYTES = 32 * 1024**2`, `LIMITE_PAGINAS = 600`.
+- Produces: `processar(contrato_id, deps) -> None` (os oito passos do spec §7); rotas `POST /contratos` → `202 {id, status}`, `GET /contratos/{id}`, `GET /contratos/{id}/score`, `GET /healthz`; limites importados de `adapters/extrator.py`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -637,6 +640,8 @@ def test_pipeline_completo_popula_tudo(sessao, deps_fake):
 def test_trecho_nao_ancorado_forca_revisao(deps_com_trecho_inventado):
     assert campo.ancoragem == "nao_ancorado"
     assert contrato.status == "aguardando_revisao"
+
+def test_valor_que_diverge_do_trecho_forca_revisao(): ...   # D22
 
 def test_pdf_sem_camada_de_texto_termina_em_erro_com_motivo(): ...
 
@@ -716,7 +721,7 @@ def test_nenhum_update_em_scores_risco(sessao_que_espiona_sql): ...
 
 - [ ] **Step 3: Implementar `revisao.py` e a rota**
 
-`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) e para todo campo `nao_ancorado`; recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
+`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) e para todo campo `nao_ancorado` ou com conferência `diverge`; recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 

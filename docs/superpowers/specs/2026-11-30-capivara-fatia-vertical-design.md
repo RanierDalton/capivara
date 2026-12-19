@@ -407,6 +407,24 @@ design antes de implementar:
 6. O MinIO saiu do Docker Hub e o quay.io passou a exigir login. O compose usa a
    imagem mantida pela Chainguard, fixada por digest.
 
+**D22 — Correções da Tarefa 5 (2026-12-18).**
+
+1. **Conferência de valor.** A ancoragem prova que o trecho existe, não que o valor
+   foi lido corretamente dele. Datas, prazos e multa são conferidos por código contra
+   o próprio trecho; o resultado fica em `campos_extraidos.conferencia`
+   (`confere`, `diverge`, `nao_verificavel`), e `diverge` obriga revisão como
+   `nao_ancorado`.
+2. **`renovacao_automatica` vira campo extraído.** D6 a trata como crítica e D19
+   depende dela, mas ela não estava na lista de campos. Sem renovação automática
+   não há alerta de `janela_denuncia`.
+3. **Limite do PDF é 23 MB, não 32 MB.** Os 32 MB da API valem para a requisição,
+   e o PDF viaja em base64, um terço maior.
+4. **`messages.create` no lugar de `messages.parse`.** O `parse` valida o JSON antes
+   de expor o `stop_reason`: recusa ou corte virariam erro de validação, com trechos
+   do contrato na mensagem. O esquema Pydantic é o mesmo.
+5. **Custo soma todas as tentativas.** Com fallback, cada uma é cobrada no preço do
+   modelo que a executou.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -418,7 +436,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
 | `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+ |
 | `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
-| `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `revisado_por_humano`, `revisor_id`, `revisado_em` |
+| `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `conferencia`+, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |
 | `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `presente_corrigido`+, `risco_detectado`🔒, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+, `revisado_por_humano`, `revisor_id`, `revisado_em`+ |
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |

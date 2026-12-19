@@ -38,6 +38,13 @@ def extrair_texto(pdf: bytes) -> str:
     return texto
 
 
+def contar_paginas(pdf: bytes) -> int:
+    try:
+        return len(PdfReader(BytesIO(pdf)).pages)
+    except PyPdfError as erro:
+        raise PdfInvalido("não foi possível ler o PDF") from erro
+
+
 def normalizar(texto: str) -> str:
     """Remove diferenças de forma (caixa, acento, espaço, quebra), nunca de conteúdo."""
     texto = unicodedata.normalize("NFKD", texto.translate(_EQUIVALENTES))

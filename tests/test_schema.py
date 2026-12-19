@@ -117,3 +117,7 @@ def test_downgrade_limpa_tudo(engine_descartavel):
     assert set(sa.inspect(engine_descartavel).get_table_names()) <= {"alembic_version"}
     assert sa.inspect(engine_descartavel).get_enums() == []
     command.upgrade(config_alembic(engine_descartavel), "head")  # e volta a subir
+
+
+def test_campos_extraidos_guardam_a_conferencia(engine_migrado):
+    assert "conferencia" in colunas(engine_migrado, "campos_extraidos")
