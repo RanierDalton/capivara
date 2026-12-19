@@ -578,7 +578,7 @@ git commit -m "feat: score de risco auditavel com breakdown e pesos renormalizad
 
 **Interfaces:**
 - Consumes: `CampoExtraidoLLM` (Tarefa 5).
-- Produces: `derivar_alertas(campos, revisados: bool, hoje: date) -> list[AlertaDerivado]`; `AlertaDerivado`: `tipo` (`vigencia_fim` | `janela_denuncia`), `data_alvo: date`, `status` (`provisorio` | `ativo`), `canal: Literal["nenhum"]`, `origem_prazo_aviso` (`contrato` | `padrao`).
+- Produces: `derivar_alertas(campos, revisados: bool, hoje: date) -> list[AlertaDerivado]`; `AlertaDerivado`: `tipo` (`vigencia_fim` | `janela_denuncia`), `data_alvo: date` (quando avisar), `data_limite: date` (o que vence, D27), `status` (`provisorio` | `ativo`), `canal: Literal["nenhum"]`, `origem_prazo_aviso` (`contrato` | `padrao`).
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -586,7 +586,7 @@ git commit -m "feat: score de risco auditavel com breakdown e pesos renormalizad
 def test_vigencia_fim_gera_tres_gatilhos():
     a = derivar_alertas(campos_com_fim("2027-06-30"), revisados=True, hoje=date(2026,11,30))
     assert sorted(x.data_alvo for x in a if x.tipo=="vigencia_fim") == [
-        date(2027,3,31), date(2027,5,1), date(2027,5,31)]   # 90, 60, 30 dias
+        date(2027,4,1), date(2027,5,1), date(2027,5,31)]   # 90, 60, 30 dias
 
 def test_gatilho_no_passado_nao_e_criado(): ...
 

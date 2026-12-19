@@ -34,6 +34,7 @@ SituacaoCadastral = sa.Enum(
 )
 Faixa = sa.Enum("baixo", "medio", "alto", "critico", name="faixa_risco")
 TipoAlerta = sa.Enum("vigencia_fim", "janela_denuncia", name="tipo_alerta")
+OrigemPrazoAviso = sa.Enum("contrato", "padrao", name="origem_prazo_aviso")
 StatusAlerta = sa.Enum("provisorio", "ativo", name="status_alerta")
 ObjetoRevisado = sa.Enum("campo", "clausula", name="objeto_revisado")
 
@@ -174,7 +175,9 @@ class Alerta(Base):
     id: Mapped[ChavePrimaria]
     contrato_id: Mapped[UUID] = fk("contratos")
     tipo: Mapped[str] = mapped_column(TipoAlerta)
-    data_alvo: Mapped[date]
+    data_alvo: Mapped[date]  # quando avisar
+    data_limite: Mapped[date]  # o que vence
+    origem_prazo_aviso: Mapped[str | None] = mapped_column(OrigemPrazoAviso)
     status: Mapped[str] = mapped_column(StatusAlerta)
     canal: Mapped[str] = mapped_column(server_default="nenhum")  # nada é despachado (D19)
 

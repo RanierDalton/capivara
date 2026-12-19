@@ -476,6 +476,18 @@ cuja camada gratuita dispensa comprar crédito para desenvolver.
 documento inválido, em qualquer parte, leva a faixa a pelo menos `alto`. A nota não muda,
 e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 
+**D27 — Correções da Tarefa 8 (2026-12-18).**
+
+1. **`data_alvo` é quando avisar; `data_limite`, o que vence.** Com uma data só, o alerta
+   de denúncia cairia no último dia do prazo. Ele passa a sair 30 dias antes.
+2. **Contrato enviado em cima da hora alerta no mesmo dia**, se todos os gatilhos já
+   passaram e o prazo ainda não.
+3. **`origem_prazo_aviso` ganha coluna**: D19 mandava registrar, e a tabela não tinha onde.
+4. **Fim calculado é a véspera** do mesmo dia, N meses depois. Para dia inexistente, conta
+   do dia 1º seguinte (Código Civil, art. 132, §3º).
+5. **Limitação conhecida:** vigência já vencida com renovação automática não gera alerta,
+   porque o fim do novo período não é extraído.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -491,7 +503,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |
 | `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `presente_corrigido`+, `risco_detectado`🔒, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+, `revisado_por_humano`, `revisor_id`, `revisado_em`+ |
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
-| `alertas` | `contrato_id`, `tipo`, `data_alvo`, `status`, `canal` |
+| `alertas` | `contrato_id`, `tipo`, `data_alvo`, `data_limite`+, `origem_prazo_aviso`+, `status`, `canal` |
 | `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
 
 `+` = não está no diagrama da página. `🔒` = cifrado em repouso por D15.
