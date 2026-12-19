@@ -23,6 +23,15 @@ class ContratoRecebido(BaseModel):
     status: str
 
 
+class ContratoResumo(BaseModel):
+    id: UUID
+    status: str
+    data_upload: datetime
+    partes: list[str]  # empresa pelo nome; pessoa física, nunca
+    risco_composto: float | None
+    faixa: str | None
+
+
 class RevisaoEntrada(BaseModel):
     itens: list[ItemRevisao]
 

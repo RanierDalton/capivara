@@ -6,16 +6,18 @@ import sqlalchemy as sa
 from fastapi import (
     APIRouter, BackgroundTasks, Depends, Form, HTTPException, Request, Response, UploadFile,
 )
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from capivara.adapters.extrator import verificar_limites
 from capivara.api.esquemas import (
-    ContratoRecebido, ContratoSaida, RevisaoEntrada, ScoreSaida, montar_contrato,
+    ContratoRecebido, ContratoResumo, ContratoSaida, RevisaoEntrada, ScoreSaida, montar_contrato,
 )
-from capivara.crypto.envelope import desembrulhar
+from capivara.adapters.blob import BlobNaoEncontrado
+from capivara.crypto.envelope import decifrar, desembrulhar
 from capivara.db.models import (
-    Alerta, AnaliseClausula, CampoExtraido, Contrato, ScoreRisco,
+    Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco,
 )
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.llm.provedor import PdfGrandeDemais
@@ -28,6 +30,8 @@ from capivara.servicos.revisao import (
 from capivara.servicos.texto import PdfInvalido
 
 rotas = APIRouter()
+
+MAXIMO_NA_LISTA = 100
 
 
 def _deps(request: Request) -> Deps:
@@ -71,6 +75,53 @@ def _score_atual(s: Session, contrato_id: UUID) -> ScoreRisco | None:
         sa.select(ScoreRisco).where(ScoreRisco.contrato_id == contrato_id)
         .order_by(ScoreRisco.data_calculo.desc()).limit(1)
     ).one_or_none()
+
+
+@rotas.get("/contratos")
+def listar_contratos(deps: DepsDaApp) -> list[ContratoResumo]:
+    """Os mais novos primeiro. Não decifra nada."""
+    with deps.abrir_sessao() as s:
+        contratos = s.scalars(
+            sa.select(Contrato).order_by(Contrato.data_upload.desc()).limit(MAXIMO_NA_LISTA)
+        ).all()
+        ids = [c.id for c in contratos]
+        nomes: dict[UUID, list[str]] = {i: [] for i in ids}
+        partes = sa.select(Parte).where(Parte.contrato_id.in_(ids)).order_by(Parte.ordem)
+        for p in s.scalars(partes):
+            nomes[p.contrato_id].append(p.nome_razao_social or (
+                "Pessoa física" if p.tipo_pessoa == "PF" else "Empresa sem nome"))
+        scores = {x.contrato_id: x for x in s.scalars(
+            sa.select(ScoreRisco).ext(distinct_on(ScoreRisco.contrato_id))
+            .where(ScoreRisco.contrato_id.in_(ids))
+            .order_by(ScoreRisco.contrato_id, ScoreRisco.data_calculo.desc())
+        )}
+        return [
+            ContratoResumo(
+                id=c.id, status=c.status, data_upload=c.data_upload,
+                partes=[] if c.status == "expurgado" else nomes[c.id],
+                risco_composto=scores[c.id].score_composto if c.id in scores else None,
+                faixa=scores[c.id].faixa if c.id in scores else None,
+            )
+            for c in contratos
+        ]
+
+
+@rotas.get("/contratos/{contrato_id}/arquivo", response_class=Response)
+def baixar_arquivo(contrato_id: UUID, deps: DepsDaApp) -> Response:
+    """O PDF original, decifrado em memória. Traz o CPF inteiro, se o contrato trouxer."""
+    with deps.abrir_sessao() as s:
+        contrato = _buscar(s, contrato_id)
+        if contrato.dek_embrulhada is None:
+            raise HTTPException(410, "contrato expurgado")
+        chave, dek = contrato.arquivo_url, desembrulhar(contrato.dek_embrulhada, deps.chaves)
+    try:
+        pdf = decifrar(deps.blob.get(chave), dek)
+    except BlobNaoEncontrado:
+        raise HTTPException(503, "o arquivo não está no storage") from None
+    return Response(pdf, media_type="application/pdf", headers={
+        "Content-Disposition": 'inline; filename="contrato.pdf"',
+        "Content-Security-Policy": "frame-ancestors 'self'",
+    })
 
 
 @rotas.get("/contratos/{contrato_id}")
