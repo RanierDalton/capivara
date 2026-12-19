@@ -552,6 +552,24 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 4. **Resultado:** 12 chamadas ao `gemini-helium`, seis NDAs duas vezes, acerto total, cerca de
    US$ 0,40 a preço de tabela. A Anthropic segue sem teste com chave real.
 
+**D32 — Medição em NDAs difíceis (2026-12-19).** A avaliação de D31 acertou tudo em contratos
+curtos e limpos, e por isso não mostrava onde o sistema erra.
+
+1. **Seis NDAs fictícios, uma dificuldade cada:** longo com anexos e números-isca, o mesmo texto
+   em duas colunas, quadro-resumo, quadro que contradiz o corpo, redação só por extenso, e
+   digitalização com OCR ruim. Contrato real continua fora: exigiria camada paga e autorização.
+2. **A métrica principal é o erro silencioso.** Cada item é certo, alarme falso, erro avisado,
+   erro que só a revisão obrigatória pega, ou erro que ninguém seria chamado a olhar. A regra é
+   a própria `pendencia` da revisão, e não uma cópia.
+3. **Primeiro, o código sozinho.** Uma resposta perfeita, escrita à mão, passa pela ancoragem e
+   pela conferência. O que for acusado é alarme falso do código. Roda na suíte, de graça.
+4. **A medição paga só roda com o número de chamadas escrito no comando**, até 18 por execução,
+   e para ao passar de US$ 1,50. As respostas são gravadas, e refazer a conta não custa nada.
+   O limite de 3 chamadas de D17 continua valendo para os testes.
+5. **Linha de base do código:** nos cinco NDAs com texto confiável, 4 alarmes falsos em 95
+   itens (quebra de página, e data e percentual por extenso). No OCR ruim, 12 em 19: o código
+   desconfia, como deve. **O modelo ainda não foi medido nestes NDAs.**
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

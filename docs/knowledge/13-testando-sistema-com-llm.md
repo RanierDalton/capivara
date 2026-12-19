@@ -43,6 +43,10 @@ Um **eval** é um conjunto de entradas com critério de acerto, e seu resultado 
 
 **O resultado.** Seis NDAs, duas vezes cada, com acerto total em 2026-12-19. Os valores não variaram; as citações e os comentários, sim.
 
+**O próximo eval procura o erro.** Acerto total em contratos limpos diz pouco. `tests/medicao.py` usa seis NDAs difíceis e pergunta outra coisa: quando o modelo erra, alguém fica sabendo? O pior resultado é o `erro_silencioso`. Um exemplo: o prazo de não contratação citado como prazo de sigilo. A citação existe, o número confere com ela, e mesmo assim está errado.
+
+**Medir o código separado do modelo.** `resposta_perfeita` (`tests/medicao.py:193`) simula um modelo que não erra. Tudo que o código acusa ali é alarme falso dele. Assim, quando a medição real vier, dá para saber de quem é cada problema.
+
 ## Alternativas e por que não
 
 - **`Mock()` no cliente da Anthropic:** aceitaria qualquer parâmetro, inclusive um que não existe.

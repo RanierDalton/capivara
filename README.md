@@ -107,6 +107,14 @@ As respostas usadas na suíte comum são reais, gravadas em `tests/fixtures/grav
 uv run python -m tests.gravar_fixtures nda_completo nda_sem_multa nda_ambiguo
 ```
 
+**A medição em NDAs difíceis** usa seis contratos fictícios: longo com anexos, duas colunas, quadro-resumo, quadro que contradiz o corpo, números só por extenso e digitalização com OCR ruim. Ela conta, sobretudo, os erros que ninguém seria chamado a conferir. Também é paga, e o número de chamadas é obrigatório:
+
+```powershell
+uv run python -m tests.medicao --chamadas 6
+```
+
+As respostas ficam em `tests/fixtures/medicoes/`. Com `--recalcular` e o arquivo, a conta é refeita de graça.
+
 ### O que as respostas reais mostraram
 
 Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas vezes cada.
