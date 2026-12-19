@@ -69,3 +69,21 @@ def sessao(engine_migrado):
         with Session(con, join_transaction_mode="create_savepoint") as s:
             yield s
         transacao.rollback()
+
+
+@pytest.fixture
+def abrir_sessao(engine_migrado):
+    """Sessões com commit de verdade, para código que abre as suas. Limpa tudo no fim."""
+    from sqlalchemy.orm import sessionmaker
+
+    yield sessionmaker(engine_migrado)
+    with engine_migrado.begin() as con:
+        con.execute(sa.text("TRUNCATE contratos CASCADE"))
+
+
+@pytest.fixture
+def deps(abrir_sessao):
+    """Pipeline completo com banco real e o resto simulado."""
+    from tests.fakes import deps_de_teste
+
+    return deps_de_teste(abrir_sessao)

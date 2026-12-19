@@ -488,6 +488,23 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 5. **Limitação conhecida:** vigência já vencida com renovação automática não gera alerta,
    porque o fim do novo período não é extraído.
 
+**D28 — Decisões da Tarefa 9 (2026-12-18).**
+
+1. **O upload não passa pelo disco.** O Starlette grava em claro, em arquivo temporário, o
+   que passa de 1 MB, e isso contrariava D15. O PDF fica na memória, e a requisição acima
+   do limite é recusada antes de ser lida (413; sem `Content-Length`, 411).
+2. **Análise interrompida vira `erro`** quando a API sobe. Não recomeça sozinha, para não
+   pagar o modelo em laço. Supõe um único processo.
+3. **O tamanho do documento decide onde ele é gravado**, não o tipo que o modelo informou:
+   CPF numa parte marcada como PJ iria em claro. Nome só fica em claro com CNPJ válido.
+4. **Parte só fica `ancorado` se o documento dela também estiver no PDF.** Sem isso, um CNPJ
+   trocado pelo modelo validaria a empresa errada sem aviso.
+5. **`partes.ordem` ganha coluna:** o breakdown aponta para a parte pela posição.
+6. **Divergências cadastrais ficam em `resultado_bruto`**, para a revisão recalcular o score.
+7. **Só hosts locais são aceitos**, porque a API não tem login (§3).
+8. **Limitação conhecida:** o mesmo PDF enviado duas vezes gera dois contratos e duas
+   cobranças do modelo.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

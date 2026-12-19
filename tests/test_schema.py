@@ -85,15 +85,17 @@ def test_status_desconhecido_e_recusado_pelo_banco(sessao, contrato):
 
 
 def test_banco_recusa_nome_de_pessoa_fisica_em_claro(sessao, contrato):
-    sessao.add(Parte(contrato_id=contrato.id, tipo_pessoa="PF", nome_razao_social="Fulana"))
+    sessao.add(Parte(
+        contrato_id=contrato.id, ordem=0, tipo_pessoa="PF", nome_razao_social="Fulana"
+    ))
     with pytest.raises(IntegrityError, match="nome_pf_cifrado"):
         sessao.flush()
 
 
 def test_banco_aceita_pj_em_claro_e_pf_cifrada(sessao, contrato):
     sessao.add_all([
-        Parte(contrato_id=contrato.id, tipo_pessoa="PJ", nome_razao_social="Acme Ltda"),
-        Parte(contrato_id=contrato.id, tipo_pessoa="PF", nome_cifrado=b"\x00\x01"),
+        Parte(contrato_id=contrato.id, ordem=0, tipo_pessoa="PJ", nome_razao_social="Acme Ltda"),
+        Parte(contrato_id=contrato.id, ordem=1, tipo_pessoa="PF", nome_cifrado=b"\x00\x01"),
     ])
     sessao.flush()
 

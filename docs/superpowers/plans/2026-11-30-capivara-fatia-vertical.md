@@ -629,7 +629,7 @@ git commit -m "feat: derivacao de alertas de vigencia e janela de denuncia"
 ## Task 9: Pipeline e API de ingestão
 
 **Files:**
-- Create: `src/capivara/servicos/pipeline.py`, `src/capivara/api/rotas.py`, `src/capivara/api/esquemas.py`, `src/capivara/main.py`
+- Create: `src/capivara/servicos/pipeline.py`, `src/capivara/api/rotas.py`, `src/capivara/api/esquemas.py`, `src/capivara/main.py`, `src/capivara/db/semente.py`, migrações `0004` (organização e revisor) e `0005` (`partes.ordem`)
 - Test: `tests/test_pipeline.py`, `tests/test_api.py`
 
 **Interfaces:**
@@ -681,7 +681,7 @@ def test_cpf_sai_mascarado_na_resposta(cliente): ...
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/capivara/servicos/pipeline.py src/capivara/api src/capivara/main.py tests/test_pipeline.py tests/test_api.py
+git add src/capivara migrations tests docs pyproject.toml uv.lock
 git commit -m "feat: pipeline de analise e API de ingestao de contrato"
 ```
 

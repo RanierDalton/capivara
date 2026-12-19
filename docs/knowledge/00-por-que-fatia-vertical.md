@@ -26,7 +26,7 @@ A fatia vertical não é um spike: o código fica, com testes e migração.
 
 O corte aparece no schema. O modelo completo prevê `consentimentos`, `processos_judiciais` e `sancoes`, e nenhuma delas existe. O teste `test_tabelas_diferidas_nao_existem`, em `tests/test_schema.py`, torna essa ausência uma decisão verificada.
 
-Ao mesmo tempo, `ScoreRisco` (`src/capivara/db/models.py:149`) já tem as colunas `score_judicial` e `score_sancoes`, que ficam nulas na Fase 0. É uma exceção consciente ao YAGNI: o breakdown precisa declarar quais dimensões faltaram, e a ausência faz parte do resultado.
+Ao mesmo tempo, `ScoreRisco` (`src/capivara/db/models.py:150`) já tem as colunas `score_judicial` e `score_sancoes`, que ficam nulas na Fase 0. É uma exceção consciente ao YAGNI: o breakdown precisa declarar quais dimensões faltaram, e a ausência faz parte do resultado.
 
 ## Alternativas e por que não
 

@@ -88,6 +88,7 @@ class Parte(Base):
 
     id: Mapped[ChavePrimaria]
     contrato_id: Mapped[UUID] = fk("contratos")
+    ordem: Mapped[int]  # posição na extração; o breakdown do score aponta para ela
     tipo_pessoa: Mapped[str] = mapped_column(TipoPessoa)
     nome_razao_social: Mapped[str | None]  # só PJ
     nome_cifrado: Mapped[Cifrado | None]  # só PF

@@ -21,7 +21,8 @@ class Base(DeclarativeBase):
 
 @lru_cache
 def get_engine() -> sa.Engine:
-    return sa.create_engine(get_settings().database_url)
+    # hide_parameters: sem isso, a mensagem de erro do SQL traz os valores gravados.
+    return sa.create_engine(get_settings().database_url, hide_parameters=True)
 
 
 def get_session() -> Session:

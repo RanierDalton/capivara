@@ -1,8 +1,22 @@
 """Implementações em memória dos Protocols, para testar sem rede."""
 
+import base64
+import json
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from pydantic import SecretStr
+
 from capivara.adapters.blob import BlobNaoEncontrado
 from capivara.adapters.brasilapi import CadastroIndisponivel, RespostaCep, RespostaCnpj
 from capivara.adapters.extrator import ResultadoExtracao
+from capivara.crypto.keys import EnvKeyProvider
+from capivara.llm.esquema import ExtracaoNDA
+from capivara.llm.provedor import Limites
+from capivara.servicos.pipeline import Deps
+from capivara.servicos.score import carregar_config
+from capivara.settings import Settings
+from tests.fixtures import extracoes
 
 
 class FakeBlobStore:
@@ -60,3 +74,30 @@ class FakeCadastral:
         if resposta is None:
             raise CadastroIndisponivel("sem resposta no teste")
         return resposta
+
+
+def resultado_da_extracao(dados: dict) -> ResultadoExtracao:
+    return ResultadoExtracao(
+        extracao=ExtracaoNDA.model_validate(dados), tokens_entrada=1, tokens_saida=1,
+        custo_usd=Decimal("0.01"), payload_bruto=json.dumps(dados), modelo="falso",
+    )
+
+
+def deps_de_teste(abrir_sessao, dados: dict | None = None) -> Deps:
+    cadastro = RespostaCnpj(
+        situacao="ativa", descricao_situacao="ATIVA", razao_social="ACME TECNOLOGIA LTDA",
+        cep="01310100", municipio="SAO PAULO", uf="SP",
+        consultado_em=datetime(2026, 12, 18, tzinfo=UTC),
+    )
+    chave = SecretStr(base64.b64encode(b"k" * 32).decode())
+    return Deps(
+        abrir_sessao=abrir_sessao,
+        blob=FakeBlobStore(),
+        extrator=ExtratorFake(resultado_da_extracao(dados or extracoes.nda_completo())),
+        cadastro=FakeCadastral(cadastro),
+        chaves=EnvKeyProvider(Settings(_env_file=None, capivara_kek=chave)),
+        pepper=b"p" * 32,
+        config_score=carregar_config("config/score_nda.yaml"),
+        limites=Limites(bytes=200_000, paginas=3),
+        hoje=lambda: date(2026, 12, 18),
+    )
