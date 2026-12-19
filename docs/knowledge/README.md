@@ -50,6 +50,6 @@ Leia a [00](00-por-que-fatia-vertical.md) primeiro: ela explica por que o projet
 | [10](10-datas-e-estado-provisorio.md) | O que fazer com uma data que ninguém confirmou? | `src/capivara/servicos/alertas.py` |
 | [11](11-assincronia-e-maquina-de-estados.md) | O que responder quando a análise demora? | `src/capivara/servicos/pipeline.py`, `src/capivara/api/rotas.py`, `src/capivara/main.py` |
 | [12](12-human-in-the-loop-e-auditoria.md) | Quando chamar uma pessoa, e o que registrar? | `src/capivara/servicos/revisao.py` |
-| [13](13-testando-sistema-com-llm.md) | Como testar o que muda a cada resposta? | `tests/avaliacao.py`, `tests/test_live.py`, `tests/test_fixtures_gravadas.py` |
+| [13](13-testando-sistema-com-llm.md) | Como testar o que muda a cada resposta? | `tests/avaliacao.py`, `tests/medicao.py`, `tests/test_live.py`, `tests/test_fixtures_gravadas.py` |
 
 O porquê de cada decisão, com data e número, está no [documento de design](../superpowers/specs/2026-11-30-capivara-fatia-vertical-design.md).

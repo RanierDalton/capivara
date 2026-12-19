@@ -107,6 +107,14 @@ As respostas usadas na suíte comum são reais, gravadas em `tests/fixtures/grav
 uv run python -m tests.gravar_fixtures nda_completo nda_sem_multa nda_ambiguo
 ```
 
+**A medição em NDAs difíceis** usa seis contratos fictícios: longo com anexos, duas colunas, quadro-resumo, quadro que contradiz o corpo, números só por extenso e digitalização com OCR ruim. Ela conta, sobretudo, os erros que ninguém seria chamado a conferir. Também é paga, e o número de chamadas é obrigatório:
+
+```powershell
+uv run python -m tests.medicao --chamadas 6
+```
+
+As respostas ficam em `tests/fixtures/medicoes/`. Com `--recalcular` e o arquivo, a conta é refeita de graça.
+
 ### O que as respostas reais mostraram
 
 Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas vezes cada.
@@ -114,6 +122,16 @@ Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas ve
 - Valores e presença de cláusulas não mudaram entre as repetições. As citações e o comentário de risco mudaram, e por isso o score ignora esse comentário.
 - O modelo cita trechos maiores que os imaginados na fixture escrita à mão, e às vezes usa a mesma frase para dois campos. O código não precisou de ajuste.
 - **Não leia isso como precisão.** São contratos curtos, limpos e escritos para este projeto. Contratos reais são maiores, mal digitalizados e ambíguos de formas que não previ.
+
+**Nos NDAs difíceis**, no mesmo dia, 11 respostas e 209 itens:
+
+| Resultado | Itens |
+|---|---|
+| Certo | 188 |
+| Certo, mas o código pediu conferência | 21, sendo 19 na digitalização com OCR ruim |
+| Errado | 0 |
+
+O modelo apontou as contradições entre o quadro e o corpo e não caiu nos números enganosos. Os textos continuam fictícios, e o gabarito foi ajustado uma vez, com o motivo em D32 no design. Em 3 de 14 pedidos, o provedor estava indisponível ou no limite de uso.
 
 ## O que a Fase 0 não faz
 

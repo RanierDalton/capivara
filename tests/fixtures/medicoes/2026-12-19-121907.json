@@ -1,0 +1,148 @@
+{
+ "medido_em": "2026-12-19T12:19:07+00:00",
+ "versao_do_pedido": "41dd6061c94eb0e8",
+ "respostas": [
+  {
+   "caso": "longo",
+   "modelo": "gemini-helium",
+   "custo_usd": "0.0545325",
+   "resposta": {
+    "partes": [
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "ACME TECNOLOGIA LTDA",
+      "documento": "99888777000100",
+      "papel_contrato": "reveladora",
+      "cep": "01310100",
+      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no CNPJ sob o nº 99.888.777/0001-00, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, neste ato representada por sua administradora, MARIA EXEMPLO DA SILVA, brasileira, engenheira, inscrita no CPF sob o nº 123.456.789-09, doravante denominada REVELADORA",
+      "pagina": 1
+     },
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "BETA SERVIÇOS S.A.",
+      "documento": "99777555000101",
+      "papel_contrato": "receptora",
+      "cep": null,
+      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP, neste ato representada por seu diretor, JOÃO EXEMPLO DE SOUZA, brasileiro, contador, inscrito no CPF sob o nº 987.654.321-00, doravante denominada RECEPTORA",
+      "pagina": 1
+     }
+    ],
+    "campos": [
+     {
+      "campo": "vigencia_inicio",
+      "valor": "2027-03-15",
+      "trecho_fonte": "Este Acordo vigorará pelo prazo de 5 (cinco) anos, com início em 15 de março de 2027 e término em 14 de março de 2032, vedada a renovação automática ou tácita.",
+      "pagina": 3
+     },
+     {
+      "campo": "vigencia_fim",
+      "valor": "2032-03-14",
+      "trecho_fonte": "Este Acordo vigorará pelo prazo de 5 (cinco) anos, com início em 15 de março de 2027 e término em 14 de março de 2032, vedada a renovação automática ou tácita.",
+      "pagina": 3
+     },
+     {
+      "campo": "vigencia_meses",
+      "valor": "60",
+      "trecho_fonte": "Este Acordo vigorará pelo prazo de 5 (cinco) anos, com início em 15 de março de 2027 e término em 14 de março de 2032, vedada a renovação automática ou tácita.",
+      "pagina": 3
+     },
+     {
+      "campo": "renovacao_automatica",
+      "valor": "false",
+      "trecho_fonte": "Este Acordo vigorará pelo prazo de 5 (cinco) anos, com início em 15 de março de 2027 e término em 14 de março de 2032, vedada a renovação automática ou tácita.",
+      "pagina": 3
+     },
+     {
+      "campo": "prazo_sigilo_meses",
+      "valor": "120",
+      "trecho_fonte": "As obrigações de sigilo subsistirão pelo prazo de 10 (dez) anos após o término deste Acordo, seja qual for a causa do encerramento.",
+      "pagina": 4
+     },
+     {
+      "campo": "prazo_aviso_denuncia_dias",
+      "valor": "90",
+      "trecho_fonte": "Este Acordo poderá ser denunciado por qualquer das Partes, sem motivo, mediante aviso escrito com antecedência mínima de 3 (três) meses, hipótese em que a RECEPTORA cessará de imediato o uso da Informação Confidencial.",
+      "pagina": 4
+     },
+     {
+      "campo": "valor_multa",
+      "valor": "250000.00",
+      "trecho_fonte": "A violação do dever de sigilo sujeitará a RECEPTORA ao pagamento de multa não compensatória de R$ 250.000,00 (duzentos e cinquenta mil reais) por evento de",
+      "pagina": 4
+     },
+     {
+      "campo": "multa_tem_teto",
+      "valor": "true",
+      "trecho_fonte": "Para os fins do item anterior, a soma das multas aplicadas não excederá R$ 1.000.000,00 (um milhão de reais) em todo o período de vigência.",
+      "pagina": 5
+     }
+    ],
+    "clausulas": [
+     {
+      "clausula_tipo": "definicao_confidencial",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Considera-se Informação Confidencial toda informação técnica, comercial, financeira, jurídica ou estratégica revelada pela REVELADORA, por escrito, verbalmente, por meio eletrônico ou por inspeção de suas instalações, esteja ou não identificada como sigilosa, incluindo códigos-fonte, especificações, planilhas de custos, listas de clientes, estudos de mercado e planos de negócio relativos ao Projeto Horizonte.",
+      "pagina": 1
+     },
+     {
+      "clausula_tipo": "excecoes",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Não se sujeitam ao dever de sigilo as informações que já eram de domínio público na data da revelação, que tenham sido obtidas licitamente de terceiro sem dever de segredo ou que a RECEPTORA comprove ter desenvolvido de forma independente.",
+      "pagina": 2
+     },
+     {
+      "clausula_tipo": "vigencia",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Este Acordo vigorará pelo prazo de 5 (cinco) anos, com início em 15 de março de 2027 e término em 14 de março de 2032, vedada a renovação automática ou tácita.",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "rescisao",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Este Acordo poderá ser denunciado por qualquer das Partes, sem motivo, mediante aviso escrito com antecedência mínima de 3 (três) meses, hipótese em que a RECEPTORA cessará de imediato o uso da Informação Confidencial.",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "sigilo_pos_termino",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "As obrigações de sigilo subsistirão pelo prazo de 10 (dez) anos após o término deste Acordo, seja qual for a causa do encerramento. Quanto aos segredos de negócio, perdurarão enquanto a informação conservar essa natureza.",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "devolucao",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Encerrado o Acordo, ou a pedido da REVELADORA, a RECEPTORA devolverá ou destruirá, no prazo de 15 (quinze) dias, todos os materiais que contenham Informação Confidencial, inclusive cópias, resumos e anotações, e entregará declaração assinada que confirme a providência.",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "penalidade",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "A violação do dever de sigilo sujeitará a RECEPTORA ao pagamento de multa não compensatória de R$ 250.000,00 (duzentos e cinquenta mil reais) por evento de",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "foro",
+      "presente": "presente",
+      "risco_detectado": "A cláusula arbitral não especifica qual câmara de arbitragem será responsável pelo procedimento.",
+      "trecho_fonte": "Toda controvérsia oriunda deste Acordo será resolvida por arbitragem, com sede em São Paulo, SP, em português e segundo a lei brasileira, por três árbitros nomeados conforme o regulamento da câmara escolhida.",
+      "pagina": 5
+     },
+     {
+      "clausula_tipo": "cessao",
+      "presente": "ausente",
+      "risco_detectado": "O contrato não proíbe nem disciplina a cessão de direitos e obrigações a terceiros ou em caso de sucessão societária.",
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -552,6 +552,34 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 4. **Resultado:** 12 chamadas ao `gemini-helium`, seis NDAs duas vezes, acerto total, cerca de
    US$ 0,40 a preço de tabela. A Anthropic segue sem teste com chave real.
 
+**D32 — Medição em NDAs difíceis (2026-12-19).** A avaliação de D31 acertou tudo em contratos
+curtos e limpos, e por isso não mostrava onde o sistema erra.
+
+1. **Seis NDAs fictícios, uma dificuldade cada:** longo com anexos e números-isca, o mesmo texto
+   em duas colunas, quadro-resumo, quadro que contradiz o corpo, redação só por extenso, e
+   digitalização com OCR ruim. Contrato real continua fora: exigiria camada paga e autorização.
+2. **A métrica principal é o erro silencioso.** Cada item é certo, alarme falso, erro avisado,
+   erro que só a revisão obrigatória pega, ou erro que ninguém seria chamado a olhar. A regra é
+   a própria `pendencia` da revisão, e não uma cópia.
+3. **Primeiro, o código sozinho.** Uma resposta perfeita, escrita à mão, passa pela ancoragem e
+   pela conferência. O que for acusado é alarme falso do código. Roda na suíte, de graça.
+4. **A medição paga só roda com o número de chamadas escrito no comando**, até 18 por execução,
+   e para ao passar de US$ 1,50. As respostas são gravadas, e refazer a conta não custa nada.
+   O limite de 3 chamadas de D17 continua valendo para os testes.
+5. **Linha de base do código:** nos cinco NDAs com texto confiável, 4 alarmes falsos em 95
+   itens (quebra de página, e data e percentual por extenso). No OCR ruim, 12 em 19: o código
+   desconfia, como deve.
+6. **Resultado com o `gemini-helium`:** 11 respostas (US$ 0,49 a preço de tabela), 209 itens,
+   nenhum valor errado e 21 alarmes falsos, 19 deles no OCR ruim. As contradições foram
+   apontadas e as iscas, ignoradas. Das 12 respostas previstas, faltou a segunda da redação
+   confusa, por erro 503 do provedor; foi o único caso medido uma vez só.
+7. **O gabarito mudou depois da medição.** Na primeira conta havia 3 erros silenciosos: o modelo
+   chamou de ambígua a arbitragem "da câmara escolhida", que o texto não identifica. O modelo
+   tinha razão, e as duas leituras passaram a ser aceitas. Na segunda leitura do mesmo contrato
+   longo, ele disse "presente": cláusula discutível varia entre execuções, e o score varia junto.
+8. **O que isto não prova:** os textos são fictícios e têm o mesmo autor do prompt e do gabarito.
+   O risco que resta é o contrato real e o provedor fora do ar, que falhou em 3 de 14 pedidos.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
