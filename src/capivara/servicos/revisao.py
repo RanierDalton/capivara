@@ -34,7 +34,7 @@ CAMPOS_CRITICOS = frozenset({
     TipoCampo.VIGENCIA_INICIO, TipoCampo.VIGENCIA_FIM, TipoCampo.VIGENCIA_MESES,
     TipoCampo.RENOVACAO_AUTOMATICA, TipoCampo.VALOR_MULTA, TipoCampo.MULTA_TEM_TETO,
 })
-Motivo = Literal["critico", "nao_ancorado", "diverge"]
+Motivo = Literal["critico", "nao_ancorado", "diverge", "ambigua"]
 Presenca = Literal["presente", "ausente", "ambigua"]
 TipoObjeto = Literal["campo", "clausula", "parte"]
 Objeto = CampoExtraido | AnaliseClausula | Parte
@@ -100,6 +100,8 @@ def pendencia(objeto: Objeto) -> Motivo | None:
             return "diverge"
         if objeto.campo in CAMPOS_CRITICOS:
             return "critico"
+    if isinstance(objeto, AnaliseClausula) and objeto.presente == "ambigua":
+        return "ambigua"  # pesa no score, e o modelo oscila entre execuções (D33)
     return None
 
 

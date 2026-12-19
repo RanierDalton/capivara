@@ -49,6 +49,8 @@ Um **eval** é um conjunto de entradas com critério de acerto, e seu resultado 
 
 **O resultado surpreendeu pelo lado errado do teste.** Em 11 respostas, nenhum valor saiu errado. A primeira conta acusou 3 erros, todos na mesma cláusula: o modelo disse que a arbitragem era ambígua, porque o contrato não nomeava a câmara. Era verdade, e o descuido estava no contrato fictício. O gabarito foi corrigido, e os dois números ficaram registrados (D32). Corrigir gabarito depois de ver a resposta é legítimo só com motivo verificável no documento; do contrário, é ajustar a régua ao resultado.
 
+**A medição virou correção.** As respostas gravadas serviram de teste para duas mudanças (D33), sem nova chamada paga: cláusula ambígua exige revisão, e o código lê data e percentual por extenso. Os alarmes falsos caíram de 21 para 19, e os que restam são do OCR ruim.
+
 ## Alternativas e por que não
 
 - **`Mock()` no cliente da Anthropic:** aceitaria qualquer parâmetro, inclusive um que não existe.

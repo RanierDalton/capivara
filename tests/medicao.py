@@ -41,7 +41,7 @@ EXPLICACAO: dict[Resultado, str] = {
     "certo": "certo, sem aviso do código",
     "alarme_falso": "certo, mas o código desconfiou",
     "erro_avisado": "errado, e o código desconfiou",
-    "erro_so_revisao": "errado sem aviso, num campo que a pessoa sempre confirma",
+    "erro_so_revisao": "errado sem aviso, num item que a pessoa sempre confirma",
     "erro_silencioso": "errado, e ninguém seria chamado a olhar",
 }
 
@@ -153,7 +153,7 @@ def _classificar(certo: bool, motivo: str | None) -> Resultado:
         return "alarme_falso" if certo else "erro_avisado"
     if certo:
         return "certo"
-    return "erro_so_revisao" if motivo == "critico" else "erro_silencioso"
+    return "erro_so_revisao" if motivo in ("critico", "ambigua") else "erro_silencioso"
 
 
 def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:

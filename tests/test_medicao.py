@@ -42,7 +42,7 @@ def campo(dados: dict, nome: str) -> dict:
     ("duas_colunas", set()),
     ("quadro_resumo", set()),
     ("contraditorio", set()),
-    ("redacao_confusa", {"vigencia_inicio", "valor_multa"}),  # data e percentual por extenso
+    ("redacao_confusa", set()),
 ])
 def test_avisos_falsos_com_resposta_perfeita(nome, esperados, textos):
     assert avisos_falsos(nome, textos) == esperados

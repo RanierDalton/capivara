@@ -1,3 +1,5 @@
+from time import perf_counter
+
 import pytest
 
 from capivara.servicos.conferencia import conferir_valor
@@ -21,6 +23,16 @@ from capivara.servicos.conferencia import conferir_valor
     ("valor_multa", "1500.50", "multa de R$ 1.500,50"),
     ("valor_multa", "10%", "multa de 10% (dez por cento)"),
     ("valor_multa", "2.5%", "multa de 2,5 % do valor"),
+    ("vigencia_inicio", "2027-02-01", "em primeiro de fevereiro de dois mil e vinte e sete"),
+    ("vigencia_inicio", "2027-02-01", "em 1º de fevereiro de dois mil e vinte e sete"),
+    ("vigencia_inicio", "2030-12-31", "trinta e um de dezembro de dois mil e trinta, e daí"),
+    ("vigencia_inicio", "2027-03-15",
+     "aos quinze dias do mês de março do ano de dois mil e vinte e sete"),
+    ("vigencia_inicio", "2027-03-14", "aos catorze dias do mês de março do ano de 2027"),
+    ("valor_multa", "20%", "pagará vinte por cento do valor do contrato"),
+    ("valor_multa", "25%", "pagará vinte e cinco por cento do valor"),
+    ("valor_multa", "100%", "cem por cento do valor"),
+    ("valor_multa", "20%", "20 por cento do valor"),
 ])
 def test_confere(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "confere"
@@ -40,6 +52,18 @@ def test_confere(campo, valor, trecho):
     pytest.param("vigencia_inicio", "2026-12-01", "a contar da assinatura", id="data-inventada"),
     pytest.param("vigencia_inicio", "01/12/2026", "início em 01/12/2026", id="data-fora-do-iso"),
     pytest.param("vigencia_meses", "24", None, id="sem-trecho"),
+    # Na dúvida, não confere: ler só o fim do número confirmaria um valor errado.
+    pytest.param("valor_multa", "5%", "dez vírgula cinco por cento", id="so-os-decimais"),
+    pytest.param("valor_multa", "5%", "vinte e cinco por cento", id="so-a-unidade"),
+    pytest.param("valor_multa", "20%", "quatrocentos e vinte por cento", id="so-a-dezena"),
+    pytest.param("valor_multa", "50%", "entre trinta e vinte por cento", id="somou-dois"),
+    pytest.param("valor_multa", "2%", "dois e meio por cento", id="perdeu-o-meio"),
+    pytest.param("vigencia_inicio", "2027-02-01", "primeiro de março de dois mil e vinte e sete",
+                 id="outro-mes-por-extenso"),
+    pytest.param("vigencia_inicio", "2020-02-01",
+                 "primeiro de fevereiro de dois mil e vinte e sete", id="ano-cortado"),
+    pytest.param("vigencia_inicio", "2027-03-02",
+                 "vinte e dois de março de dois mil e vinte e sete", id="dia-cortado"),
 ])
 def test_diverge(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "diverge"
@@ -56,6 +80,15 @@ def test_nao_verificavel(campo, valor, trecho):
 
 def test_booleano_fora_do_formato_diverge():
     assert conferir_valor("multa_tem_teto", "talvez", "limitada a esse valor") == "diverge"
+
+
+@pytest.mark.parametrize("repetido", ["vinte e ", "dois mil e vinte e sete ", "dez e dez "])
+def test_trecho_hostil_nao_trava_a_conferencia(repetido):
+    inicio = perf_counter()
+    for campo, valor in (("valor_multa", "5%"), ("vigencia_fim", "2027-01-01"),
+                         ("vigencia_meses", "7")):
+        assert conferir_valor(campo, valor, repetido * 3000) == "diverge"
+    assert perf_counter() - inicio < 5  # sem o limite de repetições, passava de um minuto
 
 
 def test_data_impossivel_no_trecho_nao_quebra():

@@ -77,7 +77,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 | `POST /contratos` | recebe o PDF e analisa em segundo plano (202) |
 | `GET /contratos/{id}` | extração, validações, score e alertas |
 | `GET /contratos/{id}/score` | só o score, com cada penalidade |
-| `POST /contratos/{id}/revisao` | confirma ou corrige; exige todo item com `pendencia` |
+| `POST /contratos/{id}/revisao` | confirma ou corrige; exige todo item com `pendencia`, como vigência, multa e cláusula ambígua |
 | `DELETE /contratos/{id}` | torna o contrato ilegível de forma definitiva |
 | `GET /healthz` | verifica a API e o banco |
 
@@ -130,6 +130,8 @@ Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas ve
 | Certo | 188 |
 | Certo, mas o código pediu conferência | 21, sendo 19 na digitalização com OCR ruim |
 | Errado | 0 |
+
+Depois dessa medição, duas correções: cláusula ambígua passou a exigir revisão, e o código aprendeu a ler data e percentual por extenso. Com as mesmas respostas, os pedidos de conferência caíram de 21 para 19, todos do OCR ruim.
 
 O modelo apontou as contradições entre o quadro e o corpo e não caiu nos números enganosos. Os textos continuam fictícios, e o gabarito foi ajustado uma vez, com o motivo em D32 no design. Em 3 de 14 pedidos, o provedor estava indisponível ou no limite de uso.
 

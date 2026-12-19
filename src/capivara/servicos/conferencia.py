@@ -23,30 +23,64 @@ _NUMERAIS = {
     "quatorze": 14, "catorze": 14, "quinze": 15, "dezesseis": 16, "dezessete": 17, "dezoito": 18,
     "dezenove": 19, "vinte": 20, "trinta": 30, "quarenta": 40, "cinquenta": 50, "sessenta": 60,
     "setenta": 70, "oitenta": 80, "noventa": 90, "cem": 100, "cento": 100, "duzentos": 200,
-    "trezentos": 300,
+    "trezentos": 300, "quatrocentos": 400, "quinhentos": 500, "seiscentos": 600,
+    "setecentos": 700, "oitocentos": 800, "novecentos": 900,
 }
 _NUMERAL = "|".join(sorted(_NUMERAIS, key=len, reverse=True))
 
+
+def _numeros_por_extenso() -> dict[str, int]:
+    """Dias, percentuais e anos como se escrevem: "vinte e um", "dois mil e vinte e sete"."""
+    nomes: dict[int, list[str]] = {}
+    for nome, n in _NUMERAIS.items():
+        if n <= 100 and nome not in ("uma", "duas", "cento"):
+            nomes.setdefault(n, []).append(nome)
+    for n in range(21, 100):
+        if n % 10:
+            nomes[n] = [f"{dezena} e {unidade}"
+                        for dezena in nomes[n - n % 10] for unidade in nomes[n % 10]]
+    numeros = {nome: n for n, variantes in nomes.items() for nome in variantes}
+    anos = {f"dois mil {e}{nome}": 2000 + n
+            for nome, n in numeros.items() if n < 100 for e in ("e ", "")}
+    return numeros | anos | {"dois mil": 2000, "primeiro": 1}
+
+
+_POR_EXTENSO = _numeros_por_extenso()
+# Captura a sequência inteira de palavras de número, inclusive as que não sabemos somar. O que
+# não estiver em `_POR_EXTENSO` é ignorado: ler só o fim de "dez virgula cinco" daria 5.
+# O limite de repetições evita que um trecho hostil, só com números, trave a conferência.
+_PALAVRA = rf"(?:{_NUMERAL}|mil|meio|virgula)"
+_SEQUENCIA = rf"{_PALAVRA}(?: (?:e )?{_PALAVRA}){{0,8}}"
+
 # Todos rodam sobre texto normalizado: minúsculo, sem acento ("1º" vira "1o").
 _DATA_NUMERICA = re.compile(r"(?<!\d)(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})(?!\d)")
-_DATA_EXTENSO = re.compile(rf"(?<!\d)(\d{{1,2}})o? de ({'|'.join(_MESES)}) de (\d{{4}})(?!\d)")
+_DATA_EXTENSO = re.compile(
+    rf"(?<!\w)(\d{{1,2}}(?=o? )|primeiro|{_SEQUENCIA})o?(?: dias?)?(?: do mes)? de "
+    rf"({'|'.join(_MESES)}) (?:de|do ano de) (\d{{4}}|{_SEQUENCIA})(?!\w)"
+)
 _PRAZO = re.compile(
-    rf"(?<!\w)(\d+|(?:{_NUMERAL})(?: e (?:{_NUMERAL}))*)\)?(?: \([^)]*\))? (dia|mes|ano)(?:s|es)?\b"
+    rf"(?<!\w)(\d+|(?:{_NUMERAL})(?: e (?:{_NUMERAL})){{0,8}})\)?(?: \([^)]*\))? (dia|mes|ano)(?:s|es)?\b"
 )
 _REAIS = re.compile(r"r\$ ?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?![\d,]|\.\d)")
-_PERCENTUAL = re.compile(r"(?<![\d.,])(\d+(?:,\d+)?) ?%")
+_PERCENTUAL = re.compile(r"(?<![\d.,])(\d+(?:,\d+)?) ?(?:%|por cento\b)")
+_PERCENTUAL_EXTENSO = re.compile(rf"(?<!\w)({_SEQUENCIA}) por cento\b")
 
 _PARA_MESES = {"mes": 1, "ano": 12}
 _PARA_DIAS = {"dia": 1, "mes": 30}
 
 
+def _numero(texto: str) -> int:
+    """Zero quando não se sabe ler, o que não forma data nenhuma."""
+    return int(texto) if texto.isdigit() else _POR_EXTENSO.get(texto, 0)
+
+
 def _datas(texto: str) -> set[date]:
-    partes = [(a, m, d) for d, m, a in _DATA_NUMERICA.findall(texto)]
-    partes += [(a, _MESES[m], d) for d, m, a in _DATA_EXTENSO.findall(texto)]
+    partes = [(int(a), int(m), int(d)) for d, m, a in _DATA_NUMERICA.findall(texto)]
+    partes += [(_numero(a), _MESES[m], _numero(d)) for d, m, a in _DATA_EXTENSO.findall(texto)]
     datas = set()
     for ano, mes, dia in partes:
         try:
-            datas.add(date(int(ano), int(mes), int(dia)))
+            datas.add(date(ano, mes, dia))
         except ValueError:
             pass  # data impossível no documento, como 31/02
     return datas
@@ -87,6 +121,8 @@ def _confere(campo: str, valor: str, texto: str) -> bool:
         case TipoCampo.VALOR_MULTA:
             if valor.endswith("%"):
                 achados = {Decimal(p.replace(",", ".")) for p in _PERCENTUAL.findall(texto)}
+                achados |= {Decimal(_POR_EXTENSO[p]) for p in _PERCENTUAL_EXTENSO.findall(texto)
+                            if p in _POR_EXTENSO}
             else:
                 achados = {
                     Decimal(f"{inteiro.replace('.', '')}.{centavos or '00'}")
