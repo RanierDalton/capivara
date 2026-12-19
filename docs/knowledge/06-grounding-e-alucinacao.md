@@ -54,7 +54,7 @@ if alvo[-1].isdigit():
 
 ## Armadilhas do dia a dia
 
-- **Citação verdadeira, valor errado.** A ancoragem prova que o trecho existe, não que o valor foi lido corretamente dele. O modelo pode citar "multa de R$ 50.000,00" e preencher 5000. A conferência de valor, em `src/capivara/servicos/conferencia.py:99`, cobre datas, prazos e quantias; campos interpretativos continuam com a revisão humana.
+- **Citação verdadeira, valor errado.** A ancoragem prova que o trecho existe, não que o valor foi lido corretamente dele. O modelo pode citar "multa de R$ 50.000,00" e preencher 5000. A conferência de valor, em `src/capivara/servicos/conferencia.py:135`, cobre datas, prazos e quantias; campos interpretativos continuam com a revisão humana.
 - **Citação verdadeira, contexto errado.** O trecho "não se aplica multa de..." ancora mesmo se o modelo omitir o "não".
 - **Cláusula que atravessa a página.** O rodapé entra no meio do texto extraído e o trecho não ancora. Cai em revisão, o que é seguro, mas em contratos longos pode gerar trabalho demais.
 - **PDF com texto embaralhado.** Duas colunas e tabelas podem sair fora de ordem no `pypdf`, enquanto o modelo lê a página corretamente.

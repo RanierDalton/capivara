@@ -580,6 +580,21 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
 8. **O que isto não prova:** os textos são fictícios e têm o mesmo autor do prompt e do gabarito.
    O risco que resta é o contrato real e o provedor fora do ar, que falhou em 3 de 14 pedidos.
 
+**D33 — Correções vindas da medição (2026-12-19).** Completa D22 e D29.
+
+1. **Cláusula `ambigua` exige revisão**, com motivo `ambigua` em `pendencia`. Ela pesa no score, e
+   o modelo oscilou entre "ambígua" e "presente" no mesmo contrato. Confirmar que é ambígua
+   também conclui. Vale também para contrato já concluído: a próxima correção pedirá esse item.
+2. **O inverso continua descoberto:** se o modelo disser "presente" para uma cláusula duvidosa,
+   nada avisa. Exigir revisão de todas as cláusulas cobriria isso, ao custo de mais trabalho.
+3. **A conferência lê data e percentual por extenso**, de 1 a 100% e de 2000 a 2099. O número só
+   vale se for lido inteiro: "dez vírgula cinco por cento" não confere com 5%, e diverge.
+4. **Sequência de numerais tem tamanho máximo.** Sem ele, uma citação hostil, só com números,
+   prendia a conferência por mais de um minuto.
+5. **Efeito nas respostas gravadas:** alarmes falsos de 21 para 19, todos no OCR ruim. A linha de
+   base do código caiu de 4 para 2, ambos por quebra de página. Contrato já analisado mantém a
+   conferência antiga.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

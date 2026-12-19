@@ -193,6 +193,22 @@ def test_item_sem_evidencia_ou_divergente_tambem_e_obrigatorio(abrir_sessao):
     }
 
 
+def test_clausula_ambigua_e_obrigatoria_ate_alguem_decidir(abrir_sessao):
+    # "ambigua" pesa no score, e o modelo muda de opinião entre execuções (D33).
+    dados = extracoes.nda_completo()
+    next(c for c in dados["clausulas"] if c["clausula_tipo"] == "foro")["presente"] = "ambigua"
+    deps = deps_de_teste(abrir_sessao, dados)
+    cid = analisar(deps)
+    so_campos = [i for i in itens(deps, cid) if i.objeto_tipo == "campo"]
+    with pytest.raises(RevisaoIncompleta) as erro:
+        revisar(cid, so_campos, REVISOR_PADRAO, deps)
+    assert [(p.nome, p.motivo) for p in erro.value.pendentes] == [("foro", "ambigua")]
+
+    # Confirmar que é ambígua também é decidir.
+    revisar_tudo(deps, cid)
+    assert contrato(deps, cid).status == "concluido"
+
+
 def test_contrato_concluido_aceita_correcao_avulsa(deps):
     cid = analisar(deps)
     revisar_tudo(deps, cid, valor_multa="25000.00")
