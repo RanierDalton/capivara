@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -9,13 +10,19 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from capivara.adapters.extrator import verificar_limites
-from capivara.api.esquemas import ContratoRecebido, ContratoSaida, ScoreSaida, montar_contrato
+from capivara.api.esquemas import (
+    ContratoRecebido, ContratoSaida, RevisaoEntrada, ScoreSaida, montar_contrato,
+)
 from capivara.crypto.envelope import desembrulhar
 from capivara.db.models import (
     Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco, ValidacaoCadastral,
 )
+from capivara.db.semente import REVISOR_PADRAO
 from capivara.llm.provedor import PdfGrandeDemais
 from capivara.servicos.pipeline import Deps, processar, receber
+from capivara.servicos.revisao import (
+    ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta, revisar,
+)
 from capivara.servicos.texto import PdfInvalido
 
 rotas = APIRouter()
@@ -97,6 +104,24 @@ def consultar_score(contrato_id: UUID, deps: DepsDaApp) -> ScoreSaida:
         if score is None:
             raise HTTPException(404, f"contrato sem score (status: {contrato.status})")
         return ScoreSaida.de(score)
+
+
+@rotas.post("/contratos/{contrato_id}/revisao")
+def revisar_contrato(contrato_id: UUID, entrada: RevisaoEntrada, deps: DepsDaApp) -> ContratoSaida:
+    """Confirma ou corrige itens. Todos os que têm `pendencia` precisam vir no mesmo pedido."""
+    try:
+        revisar(contrato_id, entrada.itens, REVISOR_PADRAO, deps)  # sem login, um só revisor (D13)
+    except ContratoInexistente:
+        raise HTTPException(404, "contrato não encontrado") from None
+    except ContratoNaoRevisavel as erro:
+        raise HTTPException(409, str(erro)) from None
+    except ItemInvalido as erro:
+        raise HTTPException(422, str(erro)) from None
+    except RevisaoIncompleta as erro:
+        detalhe = {"mensagem": str(erro),
+                   "pendentes": [asdict(p) | {"objeto_id": str(p.objeto_id)} for p in erro.pendentes]}
+        raise HTTPException(422, detalhe) from None
+    return consultar_contrato(contrato_id, deps)
 
 
 @rotas.get("/healthz")

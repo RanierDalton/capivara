@@ -11,6 +11,7 @@ from capivara.crypto.pii import mascarar_cpf_em_texto
 from capivara.db.models import (
     Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco, ValidacaoCadastral,
 )
+from capivara.servicos.revisao import ItemRevisao, Motivo, pendencia, valor_vigente
 
 AVISO = (
     "Triagem automatizada: aponta pontos de atenção e não substitui avaliação jurídica."  # D10
@@ -20,6 +21,10 @@ AVISO = (
 class ContratoRecebido(BaseModel):
     id: UUID
     status: str
+
+
+class RevisaoEntrada(BaseModel):
+    itens: list[ItemRevisao]
 
 
 class ValidacaoSaida(BaseModel):
@@ -44,23 +49,27 @@ class ParteSaida(BaseModel):
 class CampoSaida(BaseModel):
     id: UUID
     campo: str
-    valor: str | None
+    valor: str | None  # o vigente: corrigido, se houve correção
+    valor_extraido: str | None  # o que o modelo disse
     trecho_fonte: str | None
     pagina: int | None
     ancoragem: str | None
     conferencia: str | None
     revisado_por_humano: bool
+    pendencia: Motivo | None  # preenchida: a revisão precisa trazer este item
 
 
 class ClausulaSaida(BaseModel):
     id: UUID
     clausula_tipo: str
     presente: str
+    presente_extraido: str
     comentario_do_modelo: str | None  # não entra no score (D25)
     trecho_fonte: str | None
     pagina: int | None
     ancoragem: str | None
     revisado_por_humano: bool
+    pendencia: Motivo | None
 
 
 class AlertaSaida(BaseModel):
@@ -128,10 +137,11 @@ def montar_contrato(
     campos: list[CampoExtraido], clausulas: list[AnaliseClausula], score: ScoreRisco | None,
     alertas: list[Alerta], dek: bytes | None,
 ) -> ContratoSaida:
+    def mascarar(texto: str | None) -> str | None:
+        return None if texto is None else mascarar_cpf_em_texto(texto)
+
     def abrir(blob: bytes | None) -> str | None:
-        if blob is None or dek is None:
-            return None
-        return mascarar_cpf_em_texto(decifrar_texto(blob, dek))
+        return None if blob is None or dek is None else mascarar(decifrar_texto(blob, dek))
 
     return ContratoSaida(
         id=c.id, tipo=c.tipo, status=c.status, erro_motivo=c.erro_motivo,
@@ -152,18 +162,21 @@ def montar_contrato(
         campos=[
             CampoSaida(
                 id=x.id, campo=x.campo,
-                valor=abrir(x.valor_corrigido) or abrir(x.valor_extraido),
+                valor=mascarar(valor_vigente(x, dek)) if dek else None,
+                valor_extraido=abrir(x.valor_extraido),
                 trecho_fonte=abrir(x.trecho_fonte), pagina=x.pagina, ancoragem=x.ancoragem,
                 conferencia=x.conferencia, revisado_por_humano=x.revisado_por_humano,
+                pendencia=pendencia(x),
             )
             for x in campos
         ],
         clausulas=[
             ClausulaSaida(
                 id=x.id, clausula_tipo=x.clausula_tipo,
-                presente=x.presente_corrigido or x.presente,
+                presente=x.presente_corrigido or x.presente, presente_extraido=x.presente,
                 comentario_do_modelo=abrir(x.risco_detectado), trecho_fonte=abrir(x.trecho_fonte),
                 pagina=x.pagina, ancoragem=x.ancoragem, revisado_por_humano=x.revisado_por_humano,
+                pendencia=pendencia(x),
             )
             for x in clausulas
         ],

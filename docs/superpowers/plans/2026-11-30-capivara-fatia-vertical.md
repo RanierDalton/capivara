@@ -696,7 +696,7 @@ git commit -m "feat: pipeline de analise e API de ingestao de contrato"
 
 **Interfaces:**
 - Consumes: `calcular` (Tarefa 7), `derivar_alertas` (Tarefa 8), modelos (Tarefa 1).
-- Produces: `revisar(contrato_id, itens: list[ItemRevisao], usuario_id, sessao) -> Score`; `ItemRevisao`: `objeto_tipo` (`campo` | `clausula`), `objeto_id`, `veredito` (`confirmado` | `corrigido`), `valor_novo: str | None`; rota `POST /contratos/{id}/revisao`; `RevisaoIncompleta(Exception)`.
+- Produces: `revisar(contrato_id, itens: list[ItemRevisao], usuario_id, deps) -> Score`; `ItemRevisao`: `objeto_tipo` (`campo` | `clausula`), `objeto_id`, `veredito` (`confirmado` | `corrigido`), `valor_novo: str | None`; rota `POST /contratos/{id}/revisao`; `RevisaoIncompleta(Exception)`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -731,14 +731,14 @@ def test_nenhum_update_em_scores_risco(sessao_que_espiona_sql): ...
 
 - [ ] **Step 3: Implementar `revisao.py` e a rota**
 
-`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) para todo campo `nao_ancorado` ou com conferência `diverge`, e para toda cláusula `nao_ancorado` (uma cláusula "presente" inventada baixaria o score); recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
+`revisar` exige veredito para os seis campos críticos (vigência, renovação, multa, incluídos `renovacao_automatica` e `multa_tem_teto` — D6 e D29), para todo campo `nao_ancorado` ou com conferência `diverge`, e para toda cláusula `nao_ancorado` (uma cláusula "presente" inventada baixaria o score); recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/capivara/servicos/revisao.py src/capivara/api tests/test_revisao.py
+git add src/capivara tests/test_revisao.py docs
 git commit -m "feat: revisao humana com correcao, auditoria e recalculo de score"
 ```
 

@@ -61,19 +61,30 @@ def _prazos(texto: str, fatores: dict[str, int]) -> set[int]:
     return prazos
 
 
+def formato_valido(campo: str, valor: str) -> bool:
+    """Se o valor está no formato combinado para o campo. Não olha o contrato."""
+    match campo:
+        case TipoCampo.MULTA_TEM_TETO | TipoCampo.RENOVACAO_AUTOMATICA:
+            return valor in ("true", "false")
+        case TipoCampo.VIGENCIA_INICIO | TipoCampo.VIGENCIA_FIM:
+            try:
+                return date.fromisoformat(valor).isoformat() == valor
+            except ValueError:
+                return False
+        case TipoCampo.VALOR_MULTA:
+            return bool(re.fullmatch(r"[0-9]+(\.[0-9]+)?%?", valor))
+    return bool(re.fullmatch(r"[0-9]{1,5}", valor))  # prazos, em meses ou dias
+
+
 def _confere(campo: str, valor: str, texto: str) -> bool:
     match campo:
         case TipoCampo.VIGENCIA_INICIO | TipoCampo.VIGENCIA_FIM:
-            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", valor):
-                return False
             return valor in {d.isoformat() for d in _datas(texto)}
         case TipoCampo.VIGENCIA_MESES | TipoCampo.PRAZO_SIGILO_MESES:
-            return valor.isdecimal() and int(valor) in _prazos(texto, _PARA_MESES)
+            return int(valor) in _prazos(texto, _PARA_MESES)
         case TipoCampo.PRAZO_AVISO_DENUNCIA_DIAS:
-            return valor.isdecimal() and int(valor) in _prazos(texto, _PARA_DIAS)
+            return int(valor) in _prazos(texto, _PARA_DIAS)
         case TipoCampo.VALOR_MULTA:
-            if not re.fullmatch(r"\d+(\.\d+)?%?", valor):
-                return False
             if valor.endswith("%"):
                 achados = {Decimal(p.replace(",", ".")) for p in _PERCENTUAL.findall(texto)}
             else:
@@ -88,7 +99,8 @@ def _confere(campo: str, valor: str, texto: str) -> bool:
 def conferir_valor(campo: str, valor: str | None, trecho: str | None) -> Conferencia:
     if valor is None:
         return "nao_verificavel"
+    if not formato_valido(campo, valor):
+        return "diverge"
     if campo in (TipoCampo.MULTA_TEM_TETO, TipoCampo.RENOVACAO_AUTOMATICA):
-        # Depende de interpretar a frase. Código não confirma, só recusa formato errado.
-        return "nao_verificavel" if valor in ("true", "false") else "diverge"
+        return "nao_verificavel"  # depende de interpretar a frase
     return "confere" if _confere(campo, valor, normalizar(trecho or "")) else "diverge"

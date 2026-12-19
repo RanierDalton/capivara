@@ -1,0 +1,277 @@
+"""Revisão humana: correção, trilha de auditoria e novo score (D6 e D14)."""
+
+from dataclasses import replace
+from datetime import date
+from uuid import uuid4
+
+import pytest
+import sqlalchemy as sa
+from pydantic import ValidationError
+from sqlalchemy.orm import sessionmaker
+
+from capivara.crypto.envelope import decifrar_texto, desembrulhar
+from capivara.db.models import Alerta, AnaliseClausula, CampoExtraido, Revisao, ScoreRisco
+from capivara.db.semente import REVISOR_PADRAO
+from capivara.servicos.pipeline import receber
+from capivara.servicos.revisao import (
+    ContratoNaoRevisavel, ItemInvalido, ItemRevisao, RevisaoIncompleta, revisar,
+)
+from tests.fakes import FakeCadastral, deps_de_teste
+from tests.fixtures import extracoes
+from tests.fixtures import gerar_ndas as ndas
+from tests.test_api import cliente_de, enviar
+from tests.test_pipeline import analisar, contrato, ler
+
+pytestmark = pytest.mark.integracao
+
+CRITICOS = {"vigencia_inicio", "vigencia_fim", "vigencia_meses", "renovacao_automatica",
+            "valor_multa", "multa_tem_teto"}
+
+
+def itens(deps, cid, **correcoes) -> list[ItemRevisao]:
+    """Um veredito para cada campo e cláusula; `correcoes` traz os valores novos por nome."""
+    linhas = [("campo", x.campo, x.id) for x in ler(deps, CampoExtraido, cid)]
+    linhas += [("clausula", x.clausula_tipo, x.id) for x in ler(deps, AnaliseClausula, cid)]
+    return [
+        ItemRevisao(objeto_tipo=tipo, objeto_id=id_, veredito="corrigido",
+                    valor_novo=correcoes[nome])
+        if nome in correcoes
+        else ItemRevisao(objeto_tipo=tipo, objeto_id=id_, veredito="confirmado")
+        for tipo, nome, id_ in linhas
+    ]
+
+
+def revisar_tudo(deps, cid, **correcoes):
+    return revisar(cid, itens(deps, cid, **correcoes), REVISOR_PADRAO, deps)
+
+
+def scores(deps, cid) -> list[ScoreRisco]:
+    return sorted(ler(deps, ScoreRisco, cid), key=lambda s: s.data_calculo)
+
+
+def campo(deps, cid, nome) -> CampoExtraido:
+    return next(x for x in ler(deps, CampoExtraido, cid) if x.campo == nome)
+
+
+def abrir(deps, cid, blob):
+    return None if blob is None else decifrar_texto(
+        blob, desembrulhar(contrato(deps, cid).dek_embrulhada, deps.chaves))
+
+
+# --- correção e auditoria ---
+
+
+def test_correcao_guarda_valor_novo_sem_perder_o_extraido(deps):
+    cid = analisar(deps)
+    revisar_tudo(deps, cid, valor_multa="25000.00")
+    multa = campo(deps, cid, "valor_multa")
+    assert abrir(deps, cid, multa.valor_extraido) == "50000.00"
+    assert abrir(deps, cid, multa.valor_corrigido) == "25000.00"
+    assert multa.revisado_por_humano and multa.revisor_id == REVISOR_PADRAO and multa.revisado_em
+
+
+def test_todo_veredito_gera_linha_de_auditoria(deps):
+    cid = analisar(deps)
+    revisar_tudo(deps, cid, valor_multa="25000.00", foro="ausente")
+    linhas = {r.objeto_id: r for r in ler(deps, Revisao, cid)}
+    assert len(linhas) == 17 and {r.usuario_id for r in linhas.values()} == {REVISOR_PADRAO}
+
+    def antes_e_depois(objeto):
+        r = linhas[objeto.id]
+        return abrir(deps, cid, r.valor_antes), abrir(deps, cid, r.valor_depois)
+
+    foro = next(x for x in ler(deps, AnaliseClausula, cid) if x.clausula_tipo == "foro")
+    assert antes_e_depois(campo(deps, cid, "valor_multa")) == ("50000.00", "25000.00")
+    assert antes_e_depois(foro) == ("presente", "ausente")
+    assert (foro.presente, foro.presente_corrigido) == ("presente", "ausente")
+    assert antes_e_depois(campo(deps, cid, "vigencia_fim")) == ("2028-11-30", "2028-11-30")
+
+
+def test_valor_inventado_pode_ser_corrigido_para_nao_consta(deps):
+    with cliente_de(deps) as c:
+        local = enviar(c).headers["location"]
+        cid = c.get(local).json()["id"]
+        revisar_tudo(deps, cid, valor_multa=None)
+        multa = next(x for x in c.get(local).json()["campos"] if x["campo"] == "valor_multa")
+    assert (multa["valor"], multa["valor_extraido"]) == (None, "50000.00")
+
+
+# --- score ---
+
+
+def test_correcao_gera_score_novo_e_mantem_o_antigo(deps):
+    cid = analisar(deps)
+    (antigo,) = scores(deps, cid)
+    devolvido = revisar_tudo(deps, cid, multa_tem_teto="false", foro="ausente")
+    primeiro, atual = scores(deps, cid)
+    assert (primeiro.id, primeiro.score_composto, primeiro.breakdown) == (
+        antigo.id, antigo.score_composto, antigo.breakdown)
+    assert atual.score_contratual == devolvido.risco_contratual == 30  # sem teto 20 + foro 10
+    assert atual.score_cadastral == antigo.score_cadastral
+    assert atual.hash_config_score == deps.config_score.hash
+
+
+def test_confirmar_tudo_repete_o_mesmo_score(abrir_sessao, engine_migrado):
+    # Consulta sem resposta põe o horário no breakdown, e o fuso do banco não pode mudá-lo.
+    outro_fuso = sa.create_engine(
+        engine_migrado.url, poolclass=sa.NullPool,
+        connect_args={"options": "-c timezone=America/Sao_Paulo"},
+    )
+    for cadastro in (None, FakeCadastral(cnpj=None)):
+        deps = deps_de_teste(abrir_sessao)
+        deps = replace(deps, cadastro=cadastro) if cadastro else deps
+        cid = analisar(deps)
+        revisar_tudo(replace(deps, abrir_sessao=sessionmaker(outro_fuso)), cid)
+        antes, depois = scores(deps, cid)
+        assert depois.breakdown == antes.breakdown and depois.parte_id == antes.parte_id
+        assert depois.score_composto == antes.score_composto
+
+
+def test_nenhum_update_em_scores_risco(deps):
+    cid = analisar(deps)
+    comandos = []
+    engine = deps.abrir_sessao.kw["bind"]
+
+    def espiar(con, cur, sql, *resto):
+        comandos.append(sql.lower())
+
+    sa.event.listen(engine, "before_cursor_execute", espiar)
+    try:
+        revisar_tudo(deps, cid, valor_multa="1.00")
+    finally:
+        sa.event.remove(engine, "before_cursor_execute", espiar)
+    sobre_scores = [c for c in comandos if "scores_risco" in c]
+    assert sobre_scores and all(c.startswith("insert") for c in sobre_scores)
+
+
+# --- o que é obrigatório ---
+
+
+def test_revisao_completa_leva_a_concluido_e_ativa_os_alertas(deps):
+    cid = analisar(deps)
+    revisar_tudo(deps, cid, vigencia_fim="2029-11-30")
+    assert contrato(deps, cid).status == "concluido"
+    alertas = ler(deps, Alerta, cid)
+    assert {a.status for a in alertas} == {"ativo"}
+    assert {a.data_limite for a in alertas} == {date(2029, 11, 30), date(2029, 10, 1)}
+
+
+def test_bastam_os_campos_criticos_quando_nada_mais_tem_problema(deps):
+    cid = analisar(deps)
+    criticos = {x.id for x in ler(deps, CampoExtraido, cid) if x.campo in CRITICOS}
+    revisar(cid, [i for i in itens(deps, cid) if i.objeto_id in criticos], REVISOR_PADRAO, deps)
+    assert contrato(deps, cid).status == "concluido"
+
+
+def test_revisao_parcial_nao_grava_nada_e_lista_o_que_falta(deps):
+    cid = analisar(deps)
+    multa = campo(deps, cid, "valor_multa")
+    parcial = [i for i in itens(deps, cid, valor_multa="1.00") if i.objeto_id == multa.id]
+    with pytest.raises(RevisaoIncompleta) as erro:
+        revisar(cid, parcial, REVISOR_PADRAO, deps)
+    assert {p.nome for p in erro.value.pendentes} == CRITICOS - {"valor_multa"}
+    assert contrato(deps, cid).status == "aguardando_revisao"
+    assert campo(deps, cid, "valor_multa").valor_corrigido is None
+    assert ler(deps, Revisao, cid) == [] and len(scores(deps, cid)) == 1
+
+
+def test_item_sem_evidencia_ou_divergente_tambem_e_obrigatorio(abrir_sessao):
+    dados = extracoes.nda_completo()
+    dados["campos"][4]["trecho_fonte"] = "sigilo por 36 meses, frase inventada"
+    dados["campos"][5]["valor"] = "6"  # o trecho diz 60
+    dados["clausulas"][0]["trecho_fonte"] = "cláusula que não está no documento"
+    deps = deps_de_teste(abrir_sessao, dados)
+    cid = analisar(deps)
+    criticos = {x.id for x in ler(deps, CampoExtraido, cid) if x.campo in CRITICOS}
+    with pytest.raises(RevisaoIncompleta) as erro:
+        revisar(cid, [i for i in itens(deps, cid) if i.objeto_id in criticos],
+                REVISOR_PADRAO, deps)
+    assert {(p.nome, p.motivo) for p in erro.value.pendentes} == {
+        ("prazo_sigilo_meses", "nao_ancorado"), ("prazo_aviso_denuncia_dias", "diverge"),
+        (dados["clausulas"][0]["clausula_tipo"], "nao_ancorado"),
+    }
+
+
+def test_contrato_concluido_aceita_correcao_avulsa(deps):
+    cid = analisar(deps)
+    revisar_tudo(deps, cid, valor_multa="25000.00")
+    multa = campo(deps, cid, "valor_multa")
+    revisar(cid, [ItemRevisao(objeto_tipo="campo", objeto_id=multa.id, veredito="corrigido",
+                              valor_novo="30000.00")], REVISOR_PADRAO, deps)
+    ultima = max((r for r in ler(deps, Revisao, cid) if r.objeto_id == multa.id),
+                 key=lambda r: r.criado_em)
+    assert abrir(deps, cid, ultima.valor_antes) == "25000.00"  # o valor vigente, não o do modelo
+    assert len(scores(deps, cid)) == 3
+
+
+# --- entradas recusadas ---
+
+
+@pytest.mark.parametrize(("nome", "valor"), [
+    ("valor_multa", "50 mil"), ("vigencia_fim", "30/11/2028"), ("vigencia_fim", "2028-02-31"),
+    ("vigencia_meses", "24 meses"), ("vigencia_meses", "²"), ("renovacao_automatica", "sim"),
+    ("multa_tem_teto", ""), ("foro", "talvez"), ("foro", None),
+])
+def test_valor_em_formato_errado_e_recusado(deps, nome, valor):
+    # Sem isso, uma data mal escrita apagaria os alertas em silêncio.
+    cid = analisar(deps)
+    with pytest.raises(ItemInvalido):
+        revisar_tudo(deps, cid, **{nome: valor})
+    assert contrato(deps, cid).status == "aguardando_revisao" and not ler(deps, Revisao, cid)
+
+
+def test_item_repetido_ou_de_outro_contrato_e_recusado(deps):
+    cid, outro = analisar(deps), analisar(deps)
+    for lista in (itens(deps, cid) + itens(deps, cid)[:1], itens(deps, cid) + itens(deps, outro)):
+        with pytest.raises(ItemInvalido):
+            revisar(cid, lista, REVISOR_PADRAO, deps)
+
+
+def test_so_revisa_contrato_ja_analisado(deps):
+    cid = receber(ndas.nda_completo(), "NDA", deps)
+    with pytest.raises(ContratoNaoRevisavel):
+        revisar(cid, [], REVISOR_PADRAO, deps)
+
+
+def test_item_ambiguo_e_recusado_na_entrada():
+    base = {"objeto_tipo": "campo", "objeto_id": uuid4()}
+    with pytest.raises(ValidationError):  # corrigir sem dizer para quê
+        ItemRevisao(**base, veredito="corrigido")
+    with pytest.raises(ValidationError):  # confirmar trazendo outro valor
+        ItemRevisao(**base, veredito="confirmado", valor_novo="1")
+
+
+# --- rota ---
+
+
+def test_rota_de_revisao_do_inicio_ao_fim(deps):
+    with cliente_de(deps) as c:
+        local = enviar(c).headers["location"]
+        antes = c.get(local).json()
+        pendentes = [x for x in antes["campos"] + antes["clausulas"] if x["pendencia"]]
+        assert {x["campo"] for x in pendentes} == CRITICOS
+        corpo = {"itens": [
+            {"objeto_tipo": "campo", "objeto_id": x["id"], "veredito": "confirmado"}
+            for x in pendentes
+        ]}
+
+        r = c.post(f"{local}/revisao", json={"itens": corpo["itens"][:1]})
+        assert r.status_code == 422 and len(r.json()["detail"]["pendentes"]) == 5
+
+        corpo["itens"][0] |= {"veredito": "corrigido", "valor_novo": "formato errado"}
+        r = c.post(f"{local}/revisao", json=corpo)
+        assert r.status_code == 422 and isinstance(r.json()["detail"], str)
+
+        corpo["itens"][0] = {"objeto_tipo": "campo", "objeto_id": pendentes[0]["id"],
+                             "veredito": "confirmado"}
+        r = c.post(f"{local}/revisao", json=corpo)
+        assert r.status_code == 200 and r.json()["status"] == "concluido"
+        assert not any(x["pendencia"] for x in r.json()["campos"])
+        assert r.json() == c.get(local).json()
+        assert c.post(f"/contratos/{uuid4()}/revisao", json=corpo).status_code == 404
+
+
+def test_rota_recusa_contrato_com_erro(deps):
+    with cliente_de(deps) as c:
+        local = enviar(c, ndas.pdf_escaneado_sem_texto()).headers["location"]
+        assert c.post(f"{local}/revisao", json={"itens": []}).status_code == 409

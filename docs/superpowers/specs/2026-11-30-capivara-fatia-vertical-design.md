@@ -505,6 +505,24 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 8. **Limitação conhecida:** o mesmo PDF enviado duas vezes gera dois contratos e duas
    cobranças do modelo.
 
+**D29 — Decisões da Tarefa 10 (2026-12-18).**
+
+1. **Revisão obrigatória:** os seis campos de vigência, renovação e multa, incluídos
+   `renovacao_automatica` e `multa_tem_teto`, que o código não sabe conferir; e todo campo ou
+   cláusula `nao_ancorado` ou `diverge`. A API marca cada um com `pendencia`.
+2. **Tudo ou nada:** faltando um item obrigatório, nada é gravado (422 com a lista).
+3. **Confirmar também gera linha em `revisoes`**, com antes igual a depois: a trilha mostra
+   quem atestou, e não só quem mudou.
+4. **`valor_novo: null` é "não consta no contrato"**, e vira vazio cifrado em
+   `valor_corrigido`. Coluna nula continua sendo "nunca corrigido".
+5. **Contrato `concluido` aceita nova correção**, com outra linha de auditoria e outro score.
+6. **O recálculo usa a consulta cadastral já gravada**, sem ir à BrasilAPI: entre dois scores
+   só mudam a revisão e, se o arquivo foi editado, as regras, identificadas pelo hash.
+7. **Valor corrigido passa por conferência de formato.** Uma data mal escrita apagaria os
+   alertas em silêncio.
+8. **Limitação conhecida:** partes não passam pela revisão. Um contrato pode ser concluído com
+   parte `nao_ancorado`, e CNPJ errado não pode ser corrigido.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
