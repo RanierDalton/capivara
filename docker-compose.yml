@@ -1,0 +1,40 @@
+# Portas publicadas só em 127.0.0.1: as credenciais padrão são de desenvolvimento.
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: capivara
+      POSTGRES_PASSWORD: capivara
+      POSTGRES_DB: capivara
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - postgres_dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U capivara -d capivara"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  minio:
+    # O MinIO deixou de publicar imagens no Docker Hub; a Chainguard mantém esta.
+    # Fixada por digest porque a camada gratuita só publica a tag `latest`.
+    image: cgr.dev/chainguard/minio@sha256:a9e0dbb756a51d4fdbf529f1b8918ef497578517cb964d9a1c57ab7978dacd4a
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${BLOB_ACCESS_KEY:-capivara}
+      MINIO_ROOT_PASSWORD: ${BLOB_SECRET_KEY:-capivara-dev}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - minio_dados:/data
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_dados:
+  minio_dados:

@@ -1,0 +1,190 @@
+"""As dez tabelas da Fase 0 (spec §10).
+
+Colunas `LargeBinary` guardam conteúdo cifrado com a DEK do contrato (D15).
+As colunas `score_*` guardam risco: 0 é limpo, 100 é o pior caso (D1).
+"""
+
+from datetime import date, datetime
+from typing import Annotated, Any
+from uuid import UUID
+
+import sqlalchemy as sa
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from capivara.db.base import Base
+
+Cifrado = Annotated[bytes, mapped_column(sa.LargeBinary)]
+Momento = Annotated[datetime, mapped_column(sa.DateTime(timezone=True))]
+ChavePrimaria = Annotated[
+    UUID, mapped_column(primary_key=True, server_default=sa.text("gen_random_uuid()"))
+]
+
+StatusContrato = sa.Enum(
+    "recebido", "processando", "aguardando_revisao", "concluido", "erro", "expurgado",
+    name="status_contrato",
+)
+TipoPessoa = sa.Enum("PJ", "PF", name="tipo_pessoa")
+Ancoragem = sa.Enum("ancorado", "nao_ancorado", name="ancoragem")
+Presenca = sa.Enum("presente", "ausente", "ambigua", name="presenca_clausula")
+FonteValidacao = sa.Enum("brasilapi", "algoritmo_local", name="fonte_validacao")
+SituacaoCadastral = sa.Enum(
+    "ativa", "irregular", "invalida", "indeterminada", name="situacao_cadastral"
+)
+Faixa = sa.Enum("baixo", "medio", "alto", "critico", name="faixa_risco")
+TipoAlerta = sa.Enum("vigencia_fim", "janela_denuncia", name="tipo_alerta")
+StatusAlerta = sa.Enum("provisorio", "ativo", name="status_alerta")
+ObjetoRevisado = sa.Enum("campo", "clausula", name="objeto_revisado")
+
+
+def fk(alvo: str, **kw: Any) -> Any:
+    # O Postgres não indexa chave estrangeira sozinho.
+    return mapped_column(sa.ForeignKey(f"{alvo}.id"), index=True, **kw)
+
+
+class Organizacao(Base):
+    __tablename__ = "organizacoes"
+
+    id: Mapped[ChavePrimaria]
+    nome: Mapped[str]
+    cnpj: Mapped[str | None]
+
+
+class Usuario(Base):
+    __tablename__ = "usuarios"
+
+    id: Mapped[ChavePrimaria]
+    organizacao_id: Mapped[UUID] = fk("organizacoes")
+    nome: Mapped[str]
+    email: Mapped[str] = mapped_column(unique=True)
+    papel: Mapped[str]
+
+
+class Contrato(Base):
+    __tablename__ = "contratos"
+
+    id: Mapped[ChavePrimaria]
+    organizacao_id: Mapped[UUID] = fk("organizacoes")
+    tipo: Mapped[str]
+    arquivo_url: Mapped[str | None]  # chave opaca do blob, não URL (D16)
+    data_upload: Mapped[Momento] = mapped_column(server_default=sa.func.now())
+    status: Mapped[str] = mapped_column(StatusContrato, server_default="recebido")
+    erro_motivo: Mapped[str | None]  # em claro: nunca incluir conteúdo do documento
+    retencao_ate: Mapped[date | None]
+    dek_embrulhada: Mapped[Cifrado | None]  # nula depois do expurgo
+    texto_gabarito: Mapped[Cifrado | None]
+    payload_llm: Mapped[Cifrado | None]
+
+
+class Parte(Base):
+    __tablename__ = "partes"
+    __table_args__ = (
+        sa.CheckConstraint(
+            "tipo_pessoa = 'PJ' OR nome_razao_social IS NULL", name="nome_pf_cifrado"
+        ),
+    )
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    tipo_pessoa: Mapped[str] = mapped_column(TipoPessoa)
+    nome_razao_social: Mapped[str | None]  # só PJ
+    nome_cifrado: Mapped[Cifrado | None]  # só PF
+    papel_contrato: Mapped[str | None]
+    cnpj: Mapped[str | None]
+    cpf_mascarado: Mapped[str | None]
+    cpf_hash: Mapped[str | None]
+    parte_ref: Mapped[str | None] = mapped_column(index=True)
+    trecho_fonte: Mapped[Cifrado | None]
+    pagina: Mapped[int | None]
+    ancoragem: Mapped[str | None] = mapped_column(Ancoragem)
+
+
+class CampoExtraido(Base):
+    __tablename__ = "campos_extraidos"
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    campo: Mapped[str]
+    valor_extraido: Mapped[Cifrado | None]  # o que o modelo disse; nunca sobrescrito (D14)
+    valor_corrigido: Mapped[Cifrado | None]
+    trecho_fonte: Mapped[Cifrado | None]
+    pagina: Mapped[int | None]
+    ancoragem: Mapped[str | None] = mapped_column(Ancoragem)
+    revisado_por_humano: Mapped[bool] = mapped_column(server_default=sa.false())
+    revisor_id: Mapped[UUID | None] = fk("usuarios")
+    revisado_em: Mapped[Momento | None]
+
+
+class ValidacaoCadastral(Base):
+    __tablename__ = "validacoes_cadastrais"
+
+    id: Mapped[ChavePrimaria]
+    parte_id: Mapped[UUID] = fk("partes")
+    fonte: Mapped[str] = mapped_column(FonteValidacao)
+    situacao: Mapped[str] = mapped_column(SituacaoCadastral)
+    data_consulta: Mapped[Momento]
+    resultado_bruto: Mapped[dict[str, Any]] = mapped_column(JSONB)
+
+
+class AnaliseClausula(Base):
+    __tablename__ = "analises_clausulas"
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    clausula_tipo: Mapped[str]
+    presente: Mapped[str] = mapped_column(Presenca)
+    presente_corrigido: Mapped[str | None] = mapped_column(Presenca)
+    risco_detectado: Mapped[Cifrado | None]
+    trecho_fonte: Mapped[Cifrado | None]
+    pagina: Mapped[int | None]
+    ancoragem: Mapped[str | None] = mapped_column(Ancoragem)
+    revisado_por_humano: Mapped[bool] = mapped_column(server_default=sa.false())
+    revisor_id: Mapped[UUID | None] = fk("usuarios")
+    revisado_em: Mapped[Momento | None]
+
+
+class ScoreRisco(Base):
+    """Append-only: correção insere linha nova, `UPDATE` aqui é bug (D14)."""
+
+    __tablename__ = "scores_risco"
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    parte_id: Mapped[UUID | None] = fk("partes")
+    score_cadastral: Mapped[float | None]
+    score_judicial: Mapped[float | None]
+    score_sancoes: Mapped[float | None]
+    score_contratual: Mapped[float]
+    score_composto: Mapped[float]
+    faixa: Mapped[str] = mapped_column(Faixa)
+    breakdown: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    # clock_timestamp e não now(): now() congela no início da transação, e o
+    # score corrente é definido como a linha mais recente.
+    data_calculo: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())
+    valido_ate: Mapped[Momento | None]
+    versao_modelo_score: Mapped[str]
+    hash_config_score: Mapped[str]
+
+
+class Alerta(Base):
+    __tablename__ = "alertas"
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    tipo: Mapped[str] = mapped_column(TipoAlerta)
+    data_alvo: Mapped[date]
+    status: Mapped[str] = mapped_column(StatusAlerta)
+    canal: Mapped[str] = mapped_column(server_default="nenhum")  # nada é despachado (D19)
+
+
+class Revisao(Base):
+    __tablename__ = "revisoes"
+
+    id: Mapped[ChavePrimaria]
+    contrato_id: Mapped[UUID] = fk("contratos")
+    usuario_id: Mapped[UUID] = fk("usuarios")
+    objeto_tipo: Mapped[str] = mapped_column(ObjetoRevisado)
+    objeto_id: Mapped[UUID]  # aponta para campo ou cláusula, por isso sem FK
+    valor_antes: Mapped[Cifrado | None]
+    valor_depois: Mapped[Cifrado | None]
+    criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())
