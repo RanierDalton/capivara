@@ -35,7 +35,7 @@
 - **Pedir a nota ao LLM:** simples, mas varia entre execuções e a justificativa vem depois da nota.
 - **Treinar um modelo:** exigiria milhares de contratos com desfecho conhecido, que não existem aqui.
 - **Pontos no código Python:** funcionaria, mas quem entende de contrato não conseguiria revisar nem mudar.
-- **Motor de regras pronto:** útil com centenas de regras. Aqui são quinze.
+- **Motor de regras pronto:** útil com centenas de regras. Aqui são dezesseis.
 
 ## O que o mercado pergunta
 

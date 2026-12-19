@@ -1,5 +1,7 @@
 # Capivara — Fatia vertical (Fase 0) — Plano de implementação
 
+> **Concluído em 2026-12-19.** As 13 tarefas foram feitas. Onde o código difere deste plano, vale o design, em D21 a D31.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Um NDA em PDF entra pela API e sai um registro persistido com partes, campos extraídos ancorados no documento, validação cadastral, score de risco auditável e alertas de prazo — sem dado sensível legível em repouso.
@@ -906,7 +908,7 @@ Referência de código quebrada, seção faltando no template, nota que descreve
 
 - [ ] **Step 4: Escrever `docs/knowledge/README.md`**
 
-Trilha de leitura em três frentes, para quem chega sem contexto: **fundamentos de AI Engineer** (06 → 07 → 13), **segurança e privacidade** (03 → 04), **sistema** (00 → 01 → 02 → 05 → 08 → 09 → 10 → 11 → 12). Mais uma tabela nota → arquivos do código que ela explica.
+Trilha de leitura em três frentes, para quem chega sem contexto: **fundamentos de AI Engineer** (06 → 07 → 13 → 12), **segurança e privacidade** (03 → 04), **sistema** (00 → 01 → 02 → 05 → 08 → 09 → 10 → 11 → 12). Mais uma tabela nota → arquivos do código que ela explica.
 
 - [ ] **Step 5: Rodar a suíte completa**
 

@@ -62,11 +62,10 @@ class BlobStore(Protocol):
 ## Armadilhas do dia a dia
 
 - Trocar de LLM por configuração não garante a mesma qualidade. A interface é igual; as respostas, não. Cada modelo precisa passar pela mesma avaliação.
-
-- Banco e bucket não compartilham transação. Se o processo cai entre gravar um e outro, sobra um arquivo órfão ou um registro sem arquivo. A ordem das operações na Tarefa 9 importa.
+- Banco e bucket não compartilham transação. Se o processo cai entre gravar um e outro, sobra um arquivo órfão ou um registro sem arquivo. Por isso a ordem das gravações é pensada (nota 11).
 - Em um bucket S3 com versionamento, `delete` apenas esconde o objeto, e a versão antiga permanece. Para expurgo de verdade, é preciso apagar as versões. Aqui o conteúdo é cifrado, e destruir a chave cobre esse caso.
 - Porta que vaza a tecnologia. Um parâmetro `ExtraArgs` do S3 na interface desfaz a separação.
-- `get` carrega o arquivo inteiro em memória. Com limite de 32 MB por PDF é aceitável; sem limite, não seria.
+- `get` carrega o arquivo inteiro em memória. Com limite por PDF (23 MB na Anthropic, 50 MB no Gemini) e um processo só, é aceitável; sem limite, não seria.
 
 ## Para ir além
 

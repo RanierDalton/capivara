@@ -32,7 +32,7 @@ if alvo[-1].isdigit():
     padrao += r"(?![.,]\d)"
 ```
 
-**Trecho curto não prova nada.** "12" aparece em qualquer contrato. Abaixo de 8 caracteres, o resultado é `nao_ancorado` (`src/capivara/servicos/ancoragem.py:13`).
+**Trecho curto não prova nada.** "12" aparece em qualquer contrato. Abaixo de 8 caracteres, o limite em `TAMANHO_MINIMO` (`src/capivara/servicos/ancoragem.py:13`), o resultado é `nao_ancorado`.
 
 **PDF digitalizado é recusado.** Sem camada de texto não há gabarito, e `SemCamadaDeTexto` interrompe o processo em vez de seguir sem verificação.
 

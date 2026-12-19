@@ -4,7 +4,7 @@
 
 ## O problema concreto
 
-O Capivara usa uma chave mestra de criptografia, um pepper, a chave da API da Anthropic e a senha do banco. Nenhum desses valores pode ir para o git, e o repositório é público. Além disso, o Python do sistema é o 3.14, enquanto as bibliotecas de PDF e criptografia são mais seguras de usar no 3.12.
+O Capivara usa uma chave mestra de criptografia, um pepper, a chave da API do LLM e a senha do banco. Nenhum desses valores pode ir para o git, e o repositório é público. Além disso, o Python do sistema é o 3.14, enquanto as bibliotecas de PDF e criptografia são mais seguras de usar no 3.12.
 
 ## O conceito
 
@@ -28,15 +28,15 @@ capivara_kek: SecretStr | None = None
 
 Três decisões estão nessas linhas:
 
-- **`env_ignore_empty`** (linha 11): `CAPIVARA_KEK=` vale como ausente. Sem isso, uma string vazia passaria por chave configurada.
-- **`SecretStr`** (linha 24): o valor aparece como `**********` em `repr` e em log. A URL do banco carrega senha e por isso usa `repr=False`. O teste `test_segredos_nao_vazam_no_repr` cobre os dois casos.
+- **`env_ignore_empty`** (`src/capivara/settings.py:12`): `CAPIVARA_KEK=` vale como ausente. Sem isso, uma string vazia passaria por chave configurada.
+- **`SecretStr`** (`src/capivara/settings.py:25`): o valor aparece como `**********` em `repr` e em log. A URL do banco carrega senha e por isso usa `repr=False`. O teste `test_segredos_nao_vazam_no_repr` cobre os dois casos.
 - **Sem valor padrão para chaves de criptografia:** um padrão faria o sistema subir cifrando com uma chave conhecida por todos.
 
 As versões são travadas em três lugares: `requires-python` em `pyproject.toml:5`, `.python-version` e `uv.lock`, que fixa até as dependências indiretas.
 
 ## Alternativas e por que não
 
-- **`config.yaml` com tudo:** bom para dado que deve ser versionado, e é onde vão ficar as penalidades do score. Ruim para segredo, porque alguém acaba fazendo commit dele.
+- **`config.yaml` com tudo:** bom para dado que deve ser versionado, e é onde ficam as penalidades do score (`config/score_nda.yaml`). Ruim para segredo, porque alguém acaba fazendo commit dele.
 - **`os.environ` espalhado:** funciona, mas o erro de variável ausente aparece no meio de uma requisição, e não há um lugar que liste o que o sistema precisa.
 - **Usar o Python 3.14 do sistema:** economizaria uma instalação. O risco é uma biblioteca nativa sem binário pronto, que exigiria compilador na máquina.
 

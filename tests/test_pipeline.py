@@ -125,6 +125,17 @@ def test_trecho_inventado_fica_nao_ancorado(abrir_sessao):
     assert clausulas[dados["clausulas"][0]["clausula_tipo"]] == "nao_ancorado"
 
 
+def test_pdf_adulterado_depois_da_extracao_desancora_a_multa(deps):
+    # "Pronto quando" 5: a resposta é a real, e o PDF tem outra multa.
+    penalidade = ndas.CLAUSULAS["penalidade"].replace("50.000,00 (cinquenta", "70.000,00 (setenta")
+    adulterado = ndas._montar(
+        ndas.PARTES_PJ, ndas.CLAUSULAS | {"penalidade": penalidade}, ndas.FECHO_COM_DATA)
+    cid = analisar(deps, adulterado)
+    campos = {x.campo: x.ancoragem for x in ler(deps, CampoExtraido, cid)}
+    assert campos["valor_multa"] == "nao_ancorado" and campos["vigencia_fim"] == "ancorado"
+    assert contrato(deps, cid).status == "aguardando_revisao"
+
+
 def test_valor_que_diverge_do_trecho_e_marcado(abrir_sessao):  # D22
     dados = extracoes.nda_completo()
     dados["campos"][6]["valor"] = "5000.00"

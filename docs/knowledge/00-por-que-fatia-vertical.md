@@ -28,6 +28,8 @@ O corte aparece no schema. O modelo completo prevê `consentimentos`, `processos
 
 Ao mesmo tempo, `ScoreRisco` (`src/capivara/db/models.py:156`) já tem as colunas `score_judicial` e `score_sancoes`, que ficam nulas na Fase 0. É uma exceção consciente ao YAGNI: o breakdown precisa declarar quais dimensões faltaram, e a ausência faz parte do resultado.
 
+**A resposta, até aqui.** Com a fatia pronta, o modelo acertou todos os campos em seis NDAs fictícios, duas vezes cada. O caminho técnico funciona. Se ele aguenta contratos reais, longos e mal digitalizados, ainda não foi medido.
+
 ## Alternativas e por que não
 
 - **Scaffold completo (Celery, CI, todas as tabelas):** deixaria a base mais arrumada, mas terminaria sem responder nenhuma pergunta de produto.

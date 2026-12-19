@@ -19,7 +19,7 @@ O modelo original ligava o score de risco apenas à parte (a empresa). Só que a
 
 **Score com dono certo.** `ScoreRisco` (`src/capivara/db/models.py:156`) tem `contrato_id` obrigatório e `parte_id` opcional.
 
-**Regra de privacidade no banco.** Nome de empresa é público; nome de pessoa física é cifrado. A regra é um `CHECK` (`src/capivara/db/models.py:85`):
+**Regra de privacidade no banco.** Nome de empresa é público; nome de pessoa física é cifrado. A regra é um `CHECK` (`src/capivara/db/models.py:84`):
 
 ```python
 "tipo_pessoa = 'PJ' OR nome_razao_social IS NULL"
@@ -36,7 +36,7 @@ Um bug no pipeline gera erro, em vez de um nome em claro gravado em silêncio.
 ## Alternativas e por que não
 
 - **Guardar a extração inteira em um `jsonb`:** menos tabelas, mas a revisão humana precisa apontar para um campo específico, e os trechos são cifrados individualmente.
-- **Texto com `CHECK` no lugar de enum nativo:** mais fácil de alterar depois. O enum nativo aparece como tipo no banco; em troca, remover um valor exige recriar o tipo.
+- **Texto com `CHECK` no lugar de enum nativo:** mais fácil de alterar depois. O enum nativo aparece como tipo no banco; em troca, remover um valor exige recriar o tipo, como faz o downgrade de `migrations/versions/0006_revisao_das_partes.py`.
 - **`Base.metadata.create_all()`:** dispensa o Alembic, mas não sabe alterar um banco que já tem dados.
 - **SQLite nos testes:** dispensaria o Docker, mas não tem `jsonb`, enum nativo nem `clock_timestamp()`. Os testes validariam outro banco.
 

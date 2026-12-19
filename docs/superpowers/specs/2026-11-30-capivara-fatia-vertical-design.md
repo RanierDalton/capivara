@@ -2,7 +2,7 @@
 
 Data: 2026-11-30
 Fonte de requisitos: Notion, "🦫 Capivara — Agente de Análise de Documentos e Contratos (RH/Jurídico)"
-Status: aprovado em 2026-12-18, com as correções de D21
+Status: implementado em 2026-12-19. Aprovado em 2026-12-18, com as correções de D21
 
 ---
 
