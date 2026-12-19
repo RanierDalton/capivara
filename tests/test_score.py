@@ -145,6 +145,31 @@ def test_ruido_de_ponto_flutuante_nao_muda_a_faixa():
         assert s.risco_composto == r and s.faixa == classificar(r, CFG)
 
 
+@pytest.mark.parametrize("grave, regra", [
+    (val("irregular", descricao_situacao="BAIXADA"), "cnpj_irregular"),
+    (val("invalida", fonte="algoritmo_local"), "documento_invalido"),
+])
+def test_fator_grave_leva_a_faixa_minima_sem_mudar_a_nota(grave, regra):  # D26
+    s = score([grave])
+    assert (s.risco_composto, s.faixa, s.faixa_minima_por) == (33.33, "alto", regra)
+    assert sum(p.pontos for p in s.breakdown) == s.risco_cadastral
+
+
+def test_faixa_minima_vale_para_qualquer_parte():
+    baixada = val("irregular", descricao_situacao="BAIXADA")
+    assert score([val(), baixada]).faixa == score([baixada, val()]).faixa == "alto"
+
+
+def test_faixa_minima_nunca_rebaixa():
+    s = score([val("invalida", fonte="algoritmo_local")], clausulas(list(TipoClausula)))
+    assert (s.faixa, s.faixa_minima_por) == ("critico", None)
+
+
+def test_dado_nao_confirmado_nao_aciona_a_faixa_minima():
+    s = score([val("indeterminada", erro="x")])
+    assert (s.faixa, s.faixa_minima_por) == ("baixo", None)
+
+
 def test_so_o_critico_bloqueia():
     ruim = score([val("invalida", fonte="algoritmo_local")], clausulas(list(TipoClausula)))
     assert (ruim.faixa, ruim.bloqueio_critico) == ("critico", True)
@@ -219,6 +244,8 @@ def test_hash_muda_com_o_conteudo_e_nao_com_a_quebra_de_linha(tmp_path):
     lambda d: d["cadastral"].update(cep_divergnte=15),
     lambda d: d["pesos"].update(contratual=0),
     lambda d: d["faixas"].update(medio_a_partir_de=70),
+    lambda d: d["faixa_minima"].update(cnpj_irregullar="alto"),
+    lambda d: d["faixa_minima"].update(cnpj_irregular="altissimo"),
 ])
 def test_config_errado_falha_ao_carregar(tmp_path, estragar):
     dados = yaml.safe_load(CAMINHO.read_text(encoding="utf-8"))

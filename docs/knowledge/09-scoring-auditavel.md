@@ -18,17 +18,17 @@
 
 **O LLM extrai, a regra pontua.** O modelo diz se a cláusula existe. Quanto custa a falta dela está em `config/score_nda.yaml`.
 
-**O texto livre do modelo fica de fora** (`src/capivara/servicos/score.py:213`). No teste real, a mesma cláusula de rescisão recebeu alerta em dois de cinco contratos. Se isso pontuasse, contratos iguais teriam notas diferentes.
+**O texto livre do modelo fica de fora** (`src/capivara/servicos/score.py:222`). No teste real, a mesma cláusula de rescisão recebeu alerta em dois de cinco contratos. Se isso pontuasse, contratos iguais teriam notas diferentes.
 
-**O breakdown sempre fecha a conta.** Quando um teto corta a soma, entra uma linha negativa (`src/capivara/servicos/score.py:172`). Somar as linhas da dimensão dá exatamente o risco mostrado, e há um teste para isso.
+**O breakdown sempre fecha a conta.** Quando um teto corta a soma, entra uma linha negativa (`src/capivara/servicos/score.py:181`). Somar as linhas da dimensão dá exatamente o risco mostrado, e há um teste para isso.
 
-**Vale a pior parte, não a soma** (`src/capivara/servicos/score.py:139`). Com soma, um contrato de cinco empresas pareceria mais arriscado só por ter cinco empresas.
+**Vale a pior parte, não a soma** (`src/capivara/servicos/score.py:142`). Com soma, um contrato de cinco empresas pareceria mais arriscado só por ter cinco empresas.
 
 **Pesos renormalizados.** Faltam as dimensões judicial e de sanções. Contá-las como zero diria "sem processos", quando a verdade é "não verificado". Os pesos são divididos só entre as dimensões presentes, e as ausentes são listadas.
 
-**Cada score leva a versão e o hash das regras** (`src/capivara/servicos/score.py:108`). Mudou o arquivo, mudou o hash. Assim dá para saber com quais regras um score antigo foi calculado.
+**Cada score leva a versão e o hash das regras** (`src/capivara/servicos/score.py:111`). Mudou o arquivo, mudou o hash. Assim dá para saber com quais regras um score antigo foi calculado.
 
-**Erro no arquivo impede o cálculo.** Uma chave digitada errada ou uma cláusula sem pontos falha ao carregar (`src/capivara/servicos/score.py:26`). Ignorar em silêncio tiraria uma regra do ar sem ninguém notar.
+**Erro no arquivo impede o cálculo.** Uma chave digitada errada ou uma cláusula sem pontos falha ao carregar (`src/capivara/servicos/score.py:27`). Ignorar em silêncio tiraria uma regra do ar sem ninguém notar.
 
 ## Alternativas e por que não
 
@@ -43,13 +43,13 @@
 
 **Como garantir reprodutibilidade?** Regras versionadas com hash, nenhuma chamada a LLM no cálculo e ordem fixa das linhas.
 
-**O que a média ponderada esconde?** Um fator gravíssimo. Uma empresa baixada na Receita põe a dimensão cadastral em 100, mas, se as cláusulas estiverem perfeitas, o composto fica em 33, faixa média. Sistemas reais costumam ter regras que se sobrepõem à média.
+**O que a média ponderada esconde?** Um fator gravíssimo. Uma empresa baixada na Receita põe a dimensão cadastral em 100, mas, se as cláusulas estiverem perfeitas, o composto fica em 33, que seria faixa média. Por isso há uma `faixa_minima` no YAML: esse fator leva a faixa a pelo menos "alto", sem mexer na nota, e o resultado diz qual regra agiu.
 
 **Como saber se o score é bom?** Comparando com decisões de especialistas em contratos reais. Os pontos daqui foram estimados e não passaram por isso.
 
 ## Armadilhas do dia a dia
 
-- **Ponto flutuante na fronteira.** Com as duas dimensões em 60, a média pode dar 60,00000000000001 e cair em "alto". O valor é arredondado antes de classificar (`src/capivara/servicos/score.py:147`).
+- **Ponto flutuante na fronteira.** Com as duas dimensões em 60, a média pode dar 60,00000000000001 e cair em "alto". O valor é arredondado antes de classificar (`src/capivara/servicos/score.py:150`).
 - **O hash muda sem a regra mudar.** O Git no Windows pode trocar as quebras de linha do arquivo. Por isso elas são igualadas antes do hash.
 - **Dado ausente que melhora a nota.** "Não consegui verificar" precisa custar algo, senão a falha vira vantagem.
 - **Comparar scores de versões diferentes.** O número parece o mesmo tipo de coisa, e não é. O mesmo vale entre um contrato com empresa e outro só com pessoas físicas.

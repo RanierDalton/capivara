@@ -40,3 +40,8 @@ faixas:
   medio_a_partir_de: 30
   alto_acima_de: 60
   critico_acima_de: 85
+
+# Fator grave que a média esconderia. A nota não muda; a faixa sobe até pelo menos esta (D26).
+faixa_minima:
+  cnpj_irregular: alto
+  documento_invalido: alto

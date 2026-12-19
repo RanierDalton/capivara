@@ -8,7 +8,7 @@ import hashlib
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Literal, Self
+from typing import Annotated, Literal, Self, get_args
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -21,6 +21,7 @@ RISCO_MAXIMO = 100  # fim da escala, não é uma regra ajustável
 Pontos = Annotated[float, Field(ge=0, le=RISCO_MAXIMO)]
 Dimensao = Literal["cadastral", "contratual"]
 Faixa = Literal["baixo", "medio", "alto", "critico"]
+_ORDEM: tuple[Faixa, ...] = get_args(Faixa)  # da melhor para a pior
 
 
 class _Config(BaseModel):
@@ -75,6 +76,7 @@ class ConfigScore(_Config):
     cadastral: RegrasCadastrais
     contratual: RegrasContratuais
     faixas: Faixas
+    faixa_minima: dict[Literal["cnpj_irregular", "documento_invalido"], Faixa]
     hash: str
 
 
@@ -96,6 +98,7 @@ class Score:
     risco_sancoes: None
     risco_composto: float
     faixa: Faixa
+    faixa_minima_por: str | None  # regra que elevou a faixa acima do que a nota daria
     bloqueio_critico: bool
     parte_determinante: int | None
     dimensoes_ausentes: list[str]
@@ -145,7 +148,12 @@ def calcular(
     # Arredonda antes de classificar: senão 60 sai como 60,00000000000001 e vira "alto", e a
     # faixa discordaria do número mostrado.
     composto = round(sum(riscos[d] * pesos[d] for d in riscos), 2)
-    faixa = classificar(composto, config)
+    breakdown = [p for linhas in por_parte.values() for p in linhas] + contratual
+    faixa, faixa_minima_por = classificar(composto, config), None
+    for p in breakdown:
+        minima = config.faixa_minima.get(p.regra, "baixo")
+        if _ORDEM.index(minima) > _ORDEM.index(faixa):
+            faixa, faixa_minima_por = minima, p.regra
     return Score(
         risco_cadastral=riscos.get("cadastral"),
         risco_contratual=riscos["contratual"],
@@ -153,13 +161,14 @@ def calcular(
         risco_sancoes=None,
         risco_composto=composto,
         faixa=faixa,
+        faixa_minima_por=faixa_minima_por,
         bloqueio_critico=faixa == "critico",
         parte_determinante=determinante,
         dimensoes_ausentes=[
             d for d in ("cadastral", "contratual", "judicial", "sancoes") if d not in riscos
         ],
         pesos_usados={d: round(p, 4) for d, p in pesos.items()},
-        breakdown=[p for linhas in por_parte.values() for p in linhas] + contratual,
+        breakdown=breakdown,
         versao_modelo_score=config.versao_modelo_score,
         hash_config_score=config.hash,
     )

@@ -470,7 +470,11 @@ cuja camada gratuita dispensa comprar crédito para desenvolver.
 5. **O composto é arredondado a duas casas antes da faixa**, e o hash ignora CRLF.
 6. **Limitação conhecida: a média dilui fator grave.** CNPJ baixado com cláusulas
    perfeitas dá 33,3, médio; todas as cláusulas ausentes com CNPJ ativo dá 66,7, alto.
-   Só chega a crítico quem vai mal nas duas dimensões.
+   Só chega a crítico quem vai mal nas duas dimensões. D26 trata o primeiro caso.
+
+**D26 — Faixa mínima para fator grave (2026-12-18).** Decisão do usuário. CNPJ irregular ou
+documento inválido, em qualquer parte, leva a faixa a pelo menos `alto`. A nota não muda,
+e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 
 ## 10. Modelo de dados da fatia
 
