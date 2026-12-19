@@ -15,13 +15,14 @@ from capivara.api.esquemas import (
 )
 from capivara.crypto.envelope import desembrulhar
 from capivara.db.models import (
-    Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco, ValidacaoCadastral,
+    Alerta, AnaliseClausula, CampoExtraido, Contrato, ScoreRisco,
 )
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.llm.provedor import PdfGrandeDemais
 from capivara.servicos.pipeline import Deps, processar, receber
 from capivara.servicos.revisao import (
-    ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta, revisar,
+    ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta,
+    partes_com_validacao, revisar,
 )
 from capivara.servicos.texto import PdfInvalido
 
@@ -81,13 +82,8 @@ def consultar_contrato(contrato_id: UUID, deps: DepsDaApp) -> ContratoSaida:
                 sa.select(modelo).where(modelo.contrato_id == contrato_id).order_by(*ordem)
             ))
 
-        partes = s.execute(
-            sa.select(Parte, ValidacaoCadastral)
-            .outerjoin(ValidacaoCadastral, ValidacaoCadastral.parte_id == Parte.id)
-            .where(Parte.contrato_id == contrato_id).order_by(Parte.ordem)
-        )
         return montar_contrato(
-            c, [(p, v) for p, v in partes],
+            c, partes_com_validacao(s, contrato_id),
             campos=do_contrato(CampoExtraido, CampoExtraido.campo),
             clausulas=do_contrato(AnaliseClausula, AnaliseClausula.clausula_tipo),
             score=_score_atual(s, contrato_id),

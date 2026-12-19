@@ -30,7 +30,7 @@ O resto pode ser confirmado, mas não trava a conclusão. A consulta do contrato
 
 **Score novo, e não score alterado** (`src/capivara/servicos/revisao.py:184`). Cada revisão insere uma linha, com a versão e o hash das regras. No teste real, o contrato ficou com dois: 0 antes da revisão e 20 depois de registrar que a multa não tinha teto.
 
-**Os fatos de fora não mudam no recálculo** (`src/capivara/servicos/revisao.py:209`). O score usa a consulta cadastral já gravada. Consultar de novo misturaria duas causas: a correção da pessoa e uma mudança na Receita.
+**Os fatos de fora só mudam com o documento** (`src/capivara/servicos/revisao.py:209`). O score usa a consulta cadastral já gravada. Consultar tudo de novo misturaria duas causas: a correção da pessoa e uma mudança na Receita. A exceção é a parte cujo CNPJ foi corrigido.
 
 **Tudo ou nada** (`src/capivara/servicos/revisao.py:117`). Se falta um item obrigatório, nada é gravado, e a resposta lista o que falta.
 
@@ -62,7 +62,8 @@ O resto pode ser confirmado, mas não trava a conclusão. A consulta do contrato
 - **Auditoria com dado pessoal.** `valor_antes` e `valor_depois` têm conteúdo do contrato, e por isso são cifrados com a mesma chave. O expurgo vale para eles também.
 - **Recalcular com fuso diferente.** O horário da consulta aparece no breakdown. O banco devolve no fuso da conexão, e o mesmo score pareceria ter mudado.
 - **Usuário fixo.** Sem login, toda revisão sai em nome do "revisor padrão". A estrutura está pronta, mas a autoria ainda não prova quem foi.
-- **O que ficou fora da revisão.** Partes do contrato não passam por aqui: um CNPJ lido errado aparece como `nao_ancorado`, mas não impede a conclusão nem pode ser corrigido.
+- **Corrigir a origem e esquecer o derivado.** Trocar o CNPJ de uma parte exige nova consulta, novo pseudônimo e novo score. Mudar só o número deixaria a situação cadastral da empresa errada ao lado da certa.
+- **"Mais recente" por qual relógio?** A consulta de CNPJ tem cache, então a resposta da correção pode ter data anterior à da consulta errada. Vale a hora em que a linha foi gravada.
 
 ## Para ir além
 

@@ -1,7 +1,7 @@
 """Revisão humana: correção, trilha de auditoria e novo score (D6 e D14)."""
 
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from uuid import uuid4
 
 import pytest
@@ -10,7 +10,8 @@ from pydantic import ValidationError
 from sqlalchemy.orm import sessionmaker
 
 from capivara.crypto.envelope import decifrar_texto, desembrulhar
-from capivara.db.models import Alerta, AnaliseClausula, CampoExtraido, Revisao, ScoreRisco
+from capivara.crypto.pii import parte_ref
+from capivara.db.models import Alerta, AnaliseClausula, CampoExtraido, Parte, Revisao, ScoreRisco
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.servicos.pipeline import receber
 from capivara.servicos.revisao import (
@@ -202,6 +203,83 @@ def test_contrato_concluido_aceita_correcao_avulsa(deps):
                  key=lambda r: r.criado_em)
     assert abrir(deps, cid, ultima.valor_antes) == "25000.00"  # o valor vigente, não o do modelo
     assert len(scores(deps, cid)) == 3
+
+
+# --- partes ---
+
+BB = "00000000000191"  # CNPJ público, do Banco do Brasil: válido e ausente do NDA
+BETA = "99777555000101"
+
+
+def com_cnpj_trocado(abrir_sessao, documento=BB):
+    """O modelo leu outro documento para a segunda parte."""
+    dados = extracoes.nda_completo()
+    dados["partes"][1]["documento"] = documento
+    deps = deps_de_teste(abrir_sessao, dados)
+    return deps, analisar(deps)
+
+
+def revisar_parte(deps, cid, **veredito):
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    item = ItemRevisao(objeto_tipo="parte", objeto_id=parte.id, **veredito)
+    return revisar(cid, [*itens(deps, cid), item], REVISOR_PADRAO, deps)
+
+
+def test_parte_nao_ancorada_impede_a_conclusao(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    with pytest.raises(RevisaoIncompleta) as erro:
+        revisar_tudo(deps, cid)
+    assert [(p.objeto_tipo, p.nome, p.motivo) for p in erro.value.pendentes] == [
+        ("parte", "parte_2", "nao_ancorado")]
+    revisar_parte(deps, cid, veredito="confirmado")
+    assert contrato(deps, cid).status == "concluido"
+
+
+def test_corrigir_cnpj_consulta_de_novo_e_muda_o_score(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    # A resposta nova vem do cache, com data mais antiga que a da consulta errada.
+    em_cache = replace(deps.cadastro._cnpj, situacao="irregular", descricao_situacao="BAIXADA",
+                       razao_social="BETA SERVIÇOS S.A.", consultado_em=datetime(2026, 12, 17, tzinfo=UTC))
+    deps = replace(deps, cadastro=FakeCadastral(em_cache))
+    score = revisar_parte(deps, cid, veredito="corrigido", valor_novo="99.777.555/0001-01")
+    assert deps.cadastro.consultas == [BETA]  # só a parte corrigida volta à rede
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    assert parte.cnpj == BETA and parte.nome_razao_social == "BETA SERVIÇOS S.A."
+    assert parte.parte_ref == parte_ref(BETA, deps.pepper)
+    assert score.risco_cadastral == 100 and score.parte_determinante == 1
+    (linha,) = [r for r in ler(deps, Revisao, cid) if r.objeto_tipo == "parte"]
+    assert [abrir(deps, cid, x) for x in (linha.valor_antes, linha.valor_depois)] == [BB, BETA]
+    with cliente_de(deps) as c:
+        saida = c.get(f"/contratos/{cid}").json()["partes"]
+    assert len(saida) == 2 and saida[1]["validacao"]["situacao"] == "irregular"
+
+
+def test_corrigir_para_cpf_nao_grava_cpf_nem_nome_em_claro(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    consultas = len(deps.cadastro.consultas)
+    revisar_parte(deps, cid, veredito="corrigido", valor_novo="123.456.789-09")
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    assert (parte.tipo_pessoa, parte.cnpj, parte.nome_razao_social) == ("PF", None, None)
+    assert parte.cpf_mascarado == "***.***.789-09" and parte.cpf_hash
+    (linha,) = [r for r in ler(deps, Revisao, cid) if r.objeto_tipo == "parte"]
+    assert abrir(deps, cid, linha.valor_depois) == "***.***.789-09"
+    assert len(deps.cadastro.consultas) == consultas  # CPF não sai para a BrasilAPI
+
+
+def test_documento_que_nao_consta_tira_a_validacao_antiga(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao, "11111111111111")
+    assert scores(deps, cid)[0].score_cadastral == 100  # documento inválido
+    score = revisar_parte(deps, cid, veredito="corrigido", valor_novo=None)
+    assert score.risco_cadastral == 0  # sobra só a primeira parte, regular
+    assert max(ler(deps, Parte, cid), key=lambda p: p.ordem).parte_ref is None
+
+
+def test_documento_digitado_errado_e_recusado(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    with pytest.raises(ItemInvalido) as erro:
+        revisar_parte(deps, cid, veredito="corrigido", valor_novo="99777555000102")
+    assert "99777555" not in str(erro.value)
+    assert contrato(deps, cid).status == "aguardando_revisao"
 
 
 # --- entradas recusadas ---

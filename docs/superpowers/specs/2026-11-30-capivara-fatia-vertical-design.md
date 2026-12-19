@@ -520,8 +520,12 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
    só mudam a revisão e, se o arquivo foi editado, as regras, identificadas pelo hash.
 7. **Valor corrigido passa por conferência de formato.** Uma data mal escrita apagaria os
    alertas em silêncio.
-8. **Limitação conhecida:** partes não passam pela revisão. Um contrato pode ser concluído com
-   parte `nao_ancorado`, e CNPJ errado não pode ser corrigido.
+8. **Partes também são revisadas** (decisão do usuário, 2026-12-19). Parte `nao_ancorado` é
+   obrigatória. Corrigir troca o documento, que precisa ter dígito verificador certo, e consulta
+   a BrasilAPI de novo, antes de abrir a transação. A linha de `partes` é atualizada: o documento
+   antigo fica em `revisoes`, e a leitura do modelo, em `payload_llm`. CPF entra na trilha só
+   mascarado. `validacoes_cadastrais` ganha `criado_em`, e vale a linha mais recente.
+9. **Limitação conhecida:** só o documento da parte pode ser corrigido; nome e papel, não.
 
 ## 10. Modelo de dados da fatia
 

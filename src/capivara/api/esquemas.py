@@ -43,6 +43,8 @@ class ParteSaida(BaseModel):
     trecho_fonte: str | None
     pagina: int | None
     ancoragem: str | None
+    revisado_por_humano: bool
+    pendencia: Motivo | None
     validacao: ValidacaoSaida | None
 
 
@@ -152,6 +154,7 @@ def montar_contrato(
                 nome=p.nome_razao_social or abrir(p.nome_cifrado),
                 documento=p.cnpj or p.cpf_mascarado, papel=p.papel_contrato,
                 trecho_fonte=abrir(p.trecho_fonte), pagina=p.pagina, ancoragem=p.ancoragem,
+                revisado_por_humano=p.revisado_por_humano, pendencia=pendencia(p),
                 validacao=v and ValidacaoSaida(
                     fonte=v.fonte, situacao=v.situacao, data_consulta=v.data_consulta,
                     detalhes=v.resultado_bruto,

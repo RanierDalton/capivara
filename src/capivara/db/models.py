@@ -36,7 +36,7 @@ Faixa = sa.Enum("baixo", "medio", "alto", "critico", name="faixa_risco")
 TipoAlerta = sa.Enum("vigencia_fim", "janela_denuncia", name="tipo_alerta")
 OrigemPrazoAviso = sa.Enum("contrato", "padrao", name="origem_prazo_aviso")
 StatusAlerta = sa.Enum("provisorio", "ativo", name="status_alerta")
-ObjetoRevisado = sa.Enum("campo", "clausula", name="objeto_revisado")
+ObjetoRevisado = sa.Enum("campo", "clausula", "parte", name="objeto_revisado")
 
 
 def fk(alvo: str, **kw: Any) -> Any:
@@ -100,6 +100,9 @@ class Parte(Base):
     trecho_fonte: Mapped[Cifrado | None]
     pagina: Mapped[int | None]
     ancoragem: Mapped[str | None] = mapped_column(Ancoragem)
+    revisado_por_humano: Mapped[bool] = mapped_column(server_default=sa.false())
+    revisor_id: Mapped[UUID | None] = fk("usuarios")
+    revisado_em: Mapped[Momento | None]
 
 
 class CampoExtraido(Base):
@@ -120,14 +123,17 @@ class CampoExtraido(Base):
 
 
 class ValidacaoCadastral(Base):
+    """A mais recente por `criado_em` vale; as outras são de documento já corrigido."""
+
     __tablename__ = "validacoes_cadastrais"
 
     id: Mapped[ChavePrimaria]
     parte_id: Mapped[UUID] = fk("partes")
     fonte: Mapped[str] = mapped_column(FonteValidacao)
     situacao: Mapped[str] = mapped_column(SituacaoCadastral)
-    data_consulta: Mapped[Momento]
+    data_consulta: Mapped[Momento]  # pode ser anterior a `criado_em`: a resposta tem cache
     resultado_bruto: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())
 
 
 class AnaliseClausula(Base):
@@ -190,7 +196,7 @@ class Revisao(Base):
     contrato_id: Mapped[UUID] = fk("contratos")
     usuario_id: Mapped[UUID] = fk("usuarios")
     objeto_tipo: Mapped[str] = mapped_column(ObjetoRevisado)
-    objeto_id: Mapped[UUID]  # aponta para campo ou cláusula, por isso sem FK
+    objeto_id: Mapped[UUID]  # aponta para campo, cláusula ou parte, por isso sem FK
     valor_antes: Mapped[Cifrado | None]
     valor_depois: Mapped[Cifrado | None]
     criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())

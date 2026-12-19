@@ -191,10 +191,7 @@ def _gravar(
     s.add_all(partes)
     s.flush()  # gera os ids usados abaixo
     s.add_all(
-        ValidacaoCadastral(
-            parte_id=parte.id, fonte=v.fonte, situacao=v.situacao, data_consulta=v.data_consulta,
-            resultado_bruto=v.resultado_bruto | {"divergencias": v.divergencias},
-        )
+        linha_de_validacao(parte.id, v)
         for parte, v in zip(partes, validacoes, strict=True) if v is not None
     )
     s.add_all(
@@ -224,6 +221,13 @@ def _gravar(
     )
 
 
+def linha_de_validacao(parte_id: UUID, v: ResultadoValidacao) -> ValidacaoCadastral:
+    return ValidacaoCadastral(
+        parte_id=parte_id, fonte=v.fonte, situacao=v.situacao, data_consulta=v.data_consulta,
+        resultado_bruto=v.resultado_bruto | {"divergencias": v.divergencias},
+    )
+
+
 def linha_de_score(contrato_id: UUID, parte_id: UUID | None, score: Score) -> ScoreRisco:
     return ScoreRisco(
         contrato_id=contrato_id, parte_id=parte_id,
@@ -245,24 +249,33 @@ def _parte(
     contrato_id: UUID, ordem: int, p: ParteExtraida, texto: str,
     cifrado: Callable[[str | None], bytes | None], pepper: bytes,
 ) -> Parte:
+    ancorado = verificar_ancoragem(p.trecho_fonte, texto) == "ancorado" and (
+        normalizar_documento(p.documento or "") in normalizar_documento(texto)
+    )
+    return Parte(
+        contrato_id=contrato_id, ordem=ordem, **identidade(p, cifrado, pepper),
+        papel_contrato=mascarar_cpf_em_texto(p.papel_contrato),
+        trecho_fonte=cifrado(p.trecho_fonte), pagina=p.pagina,
+        ancoragem="ancorado" if ancorado else "nao_ancorado",
+    )
+
+
+def identidade(
+    p: ParteExtraida, cifrado: Callable[[str | None], bytes | None], pepper: bytes
+) -> dict[str, str | bytes | None]:
+    """As colunas de `partes` que dizem quem ela é, sem CPF nem nome de pessoa em claro."""
     # O tamanho do documento decide, e não o tipo que o modelo informou: um CPF numa parte
     # marcada como PJ iria em claro para a coluna de CNPJ.
     documento = normalizar_documento(p.documento or "")
     cpf = documento if len(documento) == 11 and documento.isdecimal() else None
     # Nome só fica em claro quando é, com certeza, de empresa.
     empresa = p.tipo_pessoa == "PJ" and cnpj_valido(documento)
-    ancorado = verificar_ancoragem(p.trecho_fonte, texto) == "ancorado" and (
-        documento in normalizar_documento(texto)
-    )
-    return Parte(
-        contrato_id=contrato_id, ordem=ordem, tipo_pessoa=p.tipo_pessoa,
-        nome_razao_social=mascarar_cpf_em_texto(p.nome_razao_social) if empresa else None,
-        nome_cifrado=None if empresa else cifrado(p.nome_razao_social),
-        papel_contrato=mascarar_cpf_em_texto(p.papel_contrato),
-        cnpj=documento if len(documento) == 14 else None,
-        cpf_mascarado=mascarar_cpf(cpf) if cpf else None,
-        cpf_hash=hash_cpf(cpf, pepper) if cpf else None,
-        parte_ref=parte_ref(documento, pepper) if documento else None,
-        trecho_fonte=cifrado(p.trecho_fonte), pagina=p.pagina,
-        ancoragem="ancorado" if ancorado else "nao_ancorado",
-    )
+    return {
+        "tipo_pessoa": p.tipo_pessoa,
+        "nome_razao_social": mascarar_cpf_em_texto(p.nome_razao_social) if empresa else None,
+        "nome_cifrado": None if empresa else cifrado(p.nome_razao_social),
+        "cnpj": documento if len(documento) == 14 else None,
+        "cpf_mascarado": mascarar_cpf(cpf) if cpf else None,
+        "cpf_hash": hash_cpf(cpf, pepper) if cpf else None,
+        "parte_ref": parte_ref(documento, pepper) if documento else None,
+    }

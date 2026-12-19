@@ -11,18 +11,23 @@ from uuid import UUID
 
 import sqlalchemy as sa
 from pydantic import BaseModel, ConfigDict, model_validator
-from sqlalchemy.orm import Session
+from sqlalchemy.dialects.postgresql import distinct_on
+from sqlalchemy.orm import Session, aliased
 
 from capivara.crypto.envelope import cifrar_texto, decifrar_texto, desembrulhar
 from capivara.db.models import (
     Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, Revisao, ValidacaoCadastral,
 )
-from capivara.llm.esquema import CampoExtraidoLLM, ClausulaAvaliada, TipoCampo
+from capivara.llm.esquema import (
+    CampoExtraidoLLM, ClausulaAvaliada, ExtracaoNDA, ParteExtraida, TipoCampo,
+)
 from capivara.servicos.alertas import derivar_alertas
 from capivara.servicos.conferencia import formato_valido
-from capivara.servicos.pipeline import Deps, linha_de_score
+from capivara.servicos.pipeline import Deps, identidade, linha_de_score, linha_de_validacao
 from capivara.servicos.score import Score, calcular
-from capivara.servicos.validacao import ResultadoValidacao
+from capivara.servicos.validacao import (
+    ResultadoValidacao, cnpj_valido, cpf_valido, normalizar_documento, validar_parte,
+)
 
 # Vigência, renovação e multa (D6). Inclui os dois que o código não sabe conferir (D22).
 CAMPOS_CRITICOS = frozenset({
@@ -31,14 +36,19 @@ CAMPOS_CRITICOS = frozenset({
 })
 Motivo = Literal["critico", "nao_ancorado", "diverge"]
 Presenca = Literal["presente", "ausente", "ambigua"]
+TipoObjeto = Literal["campo", "clausula", "parte"]
+Objeto = CampoExtraido | AnaliseClausula | Parte
 
 
 class ItemRevisao(BaseModel):
-    """Um veredito. Em `corrigido`, `valor_novo: null` quer dizer "não consta no contrato"."""
+    """Um veredito. Em `corrigido`, `valor_novo: null` quer dizer "não consta no contrato".
+
+    Numa parte, o valor é o documento: CNPJ ou CPF.
+    """
 
     model_config = ConfigDict(extra="forbid")
 
-    objeto_tipo: Literal["campo", "clausula"]
+    objeto_tipo: TipoObjeto
     objeto_id: UUID
     veredito: Literal["confirmado", "corrigido"]
     valor_novo: str | None = None
@@ -55,7 +65,7 @@ class ItemRevisao(BaseModel):
 
 @dataclass(frozen=True)
 class Pendencia:
-    objeto_tipo: Literal["campo", "clausula"]
+    objeto_tipo: TipoObjeto
     objeto_id: UUID
     nome: str
     motivo: Motivo
@@ -79,7 +89,7 @@ class RevisaoIncompleta(Exception):
         self.pendentes = pendentes
 
 
-def pendencia(objeto: CampoExtraido | AnaliseClausula) -> Motivo | None:
+def pendencia(objeto: Objeto) -> Motivo | None:
     """Por que o item ainda precisa de uma pessoa, ou None se não precisa."""
     if objeto.revisado_por_humano:
         return None
@@ -97,6 +107,7 @@ def revisar(
     contrato_id: UUID, itens: Sequence[ItemRevisao], usuario_id: UUID, deps: Deps
 ) -> Score:
     """Aplica os vereditos, recalcula score e alertas e conclui. Ou faz tudo, ou nada."""
+    partes_novas = _consultar_partes(contrato_id, itens, deps)
     with deps.abrir_sessao() as s, s.begin():
         # Trava a linha: duas revisões ao mesmo tempo misturariam o "antes" uma da outra.
         contrato = s.get(Contrato, contrato_id, with_for_update=True)
@@ -108,10 +119,13 @@ def revisar(
         campos = _do_contrato(s, CampoExtraido, contrato_id)
         clausulas = _do_contrato(s, AnaliseClausula, contrato_id)
 
-        _aplicar(s, contrato_id, itens, campos, clausulas, usuario_id, dek)
+        partes = _do_contrato(s, Parte, contrato_id)
+
+        _aplicar(s, contrato_id, itens, [*campos, *clausulas, *partes], usuario_id, dek,
+                 partes_novas, deps.pepper)
         pendentes = [
             Pendencia(_tipo(o), o.id, _nome(o), motivo)
-            for o in (*campos, *clausulas) if (motivo := pendencia(o))
+            for o in (*campos, *clausulas, *partes) if (motivo := pendencia(o))
         ]
         if pendentes:
             raise RevisaoIncompleta(pendentes)
@@ -130,20 +144,63 @@ def revisar(
     return score
 
 
+PartesNovas = dict[UUID, tuple[ParteExtraida, ResultadoValidacao | None]]
+
+
+def _consultar_partes(
+    contrato_id: UUID, itens: Sequence[ItemRevisao], deps: Deps
+) -> PartesNovas:
+    """Valida os documentos corrigidos antes de abrir a transação, porque vai à rede."""
+    corrigidas = {i.objeto_id: i.valor_novo for i in itens
+                  if i.objeto_tipo == "parte" and i.veredito == "corrigido"}
+    if not corrigidas:
+        return {}
+    with deps.abrir_sessao() as s:
+        contrato = s.get(Contrato, contrato_id)
+        if contrato is None or contrato.dek_embrulhada is None or contrato.payload_llm is None:
+            return {}  # `revisar` recusa com o motivo certo
+        # Nome e CEP vêm da extração original: o CEP não tem coluna.
+        original = ExtracaoNDA.model_validate_json(decifrar_texto(
+            contrato.payload_llm, desembrulhar(contrato.dek_embrulhada, deps.chaves)))
+        ordens = {p.id: p.ordem for p in _do_contrato(s, Parte, contrato_id) if p.id in corrigidas}
+    novas = {
+        id_: _com_documento(original.partes[ordem], corrigidas[id_], f"parte_{ordem + 1}")
+        for id_, ordem in ordens.items()
+    }
+    return {id_: (p, validar_parte(p, deps.cadastro)) for id_, p in novas.items()}
+
+
+def _com_documento(parte: ParteExtraida, documento: str | None, nome: str) -> ParteExtraida:
+    if documento is None:
+        return parte.model_copy(update={"documento": None})
+    # Exige dígito verificador certo: pega erro de digitação de quem corrige.
+    if cnpj_valido(documento):
+        tipo = "PJ"
+    elif cpf_valido(documento):
+        tipo = "PF"
+    else:
+        raise ItemInvalido(f"{nome}: documento inválido")
+    return parte.model_copy(
+        update={"documento": normalizar_documento(documento), "tipo_pessoa": tipo})
+
+
 def _aplicar(
-    s: Session, contrato_id: UUID, itens: Sequence[ItemRevisao], campos: list[CampoExtraido],
-    clausulas: list[AnaliseClausula], usuario_id: UUID, dek: bytes,
+    s: Session, contrato_id: UUID, itens: Sequence[ItemRevisao], objetos: Sequence[Objeto],
+    usuario_id: UUID, dek: bytes, partes_novas: PartesNovas, pepper: bytes,
 ) -> None:
-    por_id = {(_tipo(o), o.id): o for o in (*campos, *clausulas)}
+    por_id = {(_tipo(o), o.id): o for o in objetos}
     for item in itens:
         # `pop`: o mesmo item duas vezes no pedido cai aqui, em vez de valer o último.
         objeto = por_id.pop((item.objeto_tipo, item.objeto_id), None)
         if objeto is None:
             raise ItemInvalido(f"item repetido ou de outro contrato: {item.objeto_id}")
         antes = _valor(objeto, dek)
-        depois = item.valor_novo if item.veredito == "corrigido" else antes
         if item.veredito == "corrigido":
-            _corrigir(objeto, depois, dek)
+            if isinstance(objeto, Parte):
+                _trocar_documento(s, objeto, *partes_novas[objeto.id], dek, pepper)
+            else:
+                _corrigir(objeto, item.valor_novo, dek)
+        depois = _valor(objeto, dek)
         objeto.revisado_por_humano = True
         objeto.revisor_id = usuario_id
         objeto.revisado_em = sa.func.now()
@@ -168,7 +225,20 @@ def _corrigir(objeto: CampoExtraido | AnaliseClausula, valor: str | None, dek: b
     objeto.valor_corrigido = cifrar_texto(valor or "", dek)
 
 
-def _valor(objeto: CampoExtraido | AnaliseClausula, dek: bytes) -> str | None:
+def _trocar_documento(
+    s: Session, parte: Parte, nova: ParteExtraida, validacao: ResultadoValidacao | None,
+    dek: bytes, pepper: bytes,
+) -> None:
+    """O documento antigo fica em `revisoes` e, como o modelo o leu, em `payload_llm`."""
+    for coluna, valor in identidade(nova, lambda t: t and cifrar_texto(t, dek), pepper).items():
+        setattr(parte, coluna, valor)
+    if validacao is not None:
+        s.add(linha_de_validacao(parte.id, validacao))
+
+
+def _valor(objeto: Objeto, dek: bytes) -> str | None:
+    if isinstance(objeto, Parte):
+        return objeto.cnpj or objeto.cpf_mascarado  # o CPF inteiro não é guardado (D15)
     if isinstance(objeto, AnaliseClausula):
         return objeto.presente_corrigido or objeto.presente
     return valor_vigente(objeto, dek)
@@ -185,11 +255,7 @@ def _recalcular(
     s: Session, contrato_id: UUID, campos: list[CampoExtraidoLLM],
     clausulas: list[AnaliseClausula], deps: Deps,
 ) -> Score:
-    partes = s.execute(
-        sa.select(Parte, ValidacaoCadastral)
-        .outerjoin(ValidacaoCadastral, ValidacaoCadastral.parte_id == Parte.id)
-        .where(Parte.contrato_id == contrato_id).order_by(Parte.ordem)
-    ).all()
+    partes = partes_com_validacao(s, contrato_id)
     score = calcular(
         [v and _validacao(v) for _, v in partes],
         [
@@ -206,8 +272,23 @@ def _recalcular(
     return score
 
 
+def partes_com_validacao(
+    s: Session, contrato_id: UUID
+) -> list[tuple[Parte, ValidacaoCadastral | None]]:
+    """As partes na ordem da extração, cada uma com a validação do documento atual."""
+    V = ValidacaoCadastral
+    atual = aliased(V, sa.select(V).ext(distinct_on(V.parte_id))
+                    .order_by(V.parte_id, V.criado_em.desc()).subquery())
+    linhas = s.execute(
+        sa.select(Parte, atual).outerjoin(atual, atual.parte_id == Parte.id)
+        .where(Parte.contrato_id == contrato_id).order_by(Parte.ordem)
+    )
+    # Documento corrigido para "não consta": a validação antiga era de outro documento.
+    return [(p, v if p.parte_ref else None) for p, v in linhas]
+
+
 def _validacao(v: ValidacaoCadastral) -> ResultadoValidacao:
-    """Usa a consulta já gravada: revisar não vai à rede, e o score muda só pela revisão."""
+    """Reusa a consulta gravada: só documento corrigido volta à rede."""
     return ResultadoValidacao(
         fonte=v.fonte, situacao=v.situacao,
         # O banco devolve no fuso da sessão, e o horário aparece no breakdown.
@@ -220,9 +301,13 @@ def _do_contrato(s: Session, modelo, contrato_id: UUID) -> list:
     return list(s.scalars(sa.select(modelo).where(modelo.contrato_id == contrato_id)))
 
 
-def _tipo(objeto: CampoExtraido | AnaliseClausula) -> Literal["campo", "clausula"]:
+def _tipo(objeto: Objeto) -> TipoObjeto:
+    if isinstance(objeto, Parte):
+        return "parte"
     return "campo" if isinstance(objeto, CampoExtraido) else "clausula"
 
 
-def _nome(objeto: CampoExtraido | AnaliseClausula) -> str:
+def _nome(objeto: Objeto) -> str:
+    if isinstance(objeto, Parte):
+        return f"parte_{objeto.ordem + 1}"
     return objeto.campo if isinstance(objeto, CampoExtraido) else objeto.clausula_tipo
