@@ -146,3 +146,11 @@ def test_recalcular_nao_chama_o_modelo(tmp_path, monkeypatch, capsys):
     ]}), encoding="utf-8")
     assert medicao.main(["--recalcular", str(arquivo)]) == 0
     assert "19 de 19  certo" in capsys.readouterr().out
+
+
+def test_respostas_reais_gravadas_nao_tem_erro():
+    """Refaz a conta da última medição paga. Mudança no código que a piore aparece aqui."""
+    respostas = [r for f in medicao.PASTA.glob("*.json") for r in medicao.gravadas(f)]
+    texto = relatorio(respostas)
+    assert len(respostas) >= 10
+    assert "erro_" not in texto.split("\n\n")[1]

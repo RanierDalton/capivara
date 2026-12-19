@@ -568,7 +568,17 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
    O limite de 3 chamadas de D17 continua valendo para os testes.
 5. **Linha de base do código:** nos cinco NDAs com texto confiável, 4 alarmes falsos em 95
    itens (quebra de página, e data e percentual por extenso). No OCR ruim, 12 em 19: o código
-   desconfia, como deve. **O modelo ainda não foi medido nestes NDAs.**
+   desconfia, como deve.
+6. **Resultado com o `gemini-helium`:** 11 respostas (US$ 0,49 a preço de tabela), 209 itens,
+   nenhum valor errado e 21 alarmes falsos, 19 deles no OCR ruim. As contradições foram
+   apontadas e as iscas, ignoradas. Das 12 respostas previstas, faltou a segunda da redação
+   confusa, por erro 503 do provedor; foi o único caso medido uma vez só.
+7. **O gabarito mudou depois da medição.** Na primeira conta havia 3 erros silenciosos: o modelo
+   chamou de ambígua a arbitragem "da câmara escolhida", que o texto não identifica. O modelo
+   tinha razão, e as duas leituras passaram a ser aceitas. Na segunda leitura do mesmo contrato
+   longo, ele disse "presente": cláusula discutível varia entre execuções, e o score varia junto.
+8. **O que isto não prova:** os textos são fictícios e têm o mesmo autor do prompt e do gabarito.
+   O risco que resta é o contrato real e o provedor fora do ar, que falhou em 3 de 14 pedidos.
 
 ## 10. Modelo de dados da fatia
 

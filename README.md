@@ -123,6 +123,16 @@ Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas ve
 - O modelo cita trechos maiores que os imaginados na fixture escrita à mão, e às vezes usa a mesma frase para dois campos. O código não precisou de ajuste.
 - **Não leia isso como precisão.** São contratos curtos, limpos e escritos para este projeto. Contratos reais são maiores, mal digitalizados e ambíguos de formas que não previ.
 
+**Nos NDAs difíceis**, no mesmo dia, 11 respostas e 209 itens:
+
+| Resultado | Itens |
+|---|---|
+| Certo | 188 |
+| Certo, mas o código pediu conferência | 21, sendo 19 na digitalização com OCR ruim |
+| Errado | 0 |
+
+O modelo apontou as contradições entre o quadro e o corpo e não caiu nos números enganosos. Os textos continuam fictícios, e o gabarito foi ajustado uma vez, com o motivo em D32 no design. Em 3 de 14 pedidos, o provedor estava indisponível ou no limite de uso.
+
 ## O que a Fase 0 não faz
 
 - Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.

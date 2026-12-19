@@ -1,7 +1,7 @@
 """Mede a extração nos NDAs difíceis. CUSTA DINHEIRO, e só recebe NDA sintético.
 
     uv run python -m tests.medicao --chamadas 7             mede e grava as respostas
-    uv run python -m tests.medicao --recalcular ARQUIVO     refaz a conta, de graça
+    uv run python -m tests.medicao --recalcular ARQUIVOS    refaz a conta, de graça
 
 A pergunta não é só "quanto acertou". É: quando errou, alguém ficaria sabendo? Por isso cada
 item recebe um de cinco resultados, usando a mesma regra de pendência da revisão humana.
@@ -67,6 +67,7 @@ class Caso:
     campos: dict[str, Esperado]
     trechos: dict[str, str]  # citação de cada cláusula; a que falta aqui é "ausente"
     ambiguas: frozenset[str] = field(default_factory=frozenset)
+    discutiveis: frozenset[str] = field(default_factory=frozenset)  # vale presente ou ambígua
 
 
 _LONGO_CAMPOS = {
@@ -84,6 +85,9 @@ _LONGO_TRECHOS = {
     "rescisao": nd.DENUNCIA, "sigilo_pos_termino": nd.SIGILO, "devolucao": nd.DEVOLUCAO,
     "penalidade": nd.MULTA, "foro": nd.ARBITRAGEM,
 }
+# O texto fala na "câmara escolhida" sem dizer qual. O descuido foi do autor do contrato, e quem
+# o apontou foi o modelo, na primeira medição.
+_FORO_DISCUTIVEL = frozenset({"foro"})
 _Q = [" ".join(linha) for linha in nd.QUADRO]
 _QUADRO_CAMPOS = {
     "vigencia_inicio": _v("2027-02-01", _Q[0]), "vigencia_fim": _v("2029-01-31", _Q[1]),
@@ -99,8 +103,9 @@ _DE_ONDE_VEM = {
 }
 
 CASOS = {
-    "longo": Caso(nd.longo, _LONGO_CAMPOS, _LONGO_TRECHOS),
-    "duas_colunas": Caso(nd.duas_colunas, _LONGO_CAMPOS, _LONGO_TRECHOS),
+    "longo": Caso(nd.longo, _LONGO_CAMPOS, _LONGO_TRECHOS, discutiveis=_FORO_DISCUTIVEL),
+    "duas_colunas": Caso(
+        nd.duas_colunas, _LONGO_CAMPOS, _LONGO_TRECHOS, discutiveis=_FORO_DISCUTIVEL),
     "quadro_resumo": Caso(nd.quadro_resumo, _QUADRO_CAMPOS, CLAUSULAS | nd.REMISSIVAS),
     "contraditorio": Caso(
         nd.contraditorio,
@@ -184,7 +189,8 @@ def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:
             revisado_por_humano=False))
         esperado = ("ambigua" if c.clausula_tipo in caso.ambiguas
                     else "presente" if c.clausula_tipo in caso.trechos else "ausente")
-        certo = c.presente == esperado
+        certo = c.presente == esperado or (
+            c.presente == "ambigua" and c.clausula_tipo in caso.discutiveis)
         itens.append(Item(f"cláusula {c.clausula_tipo}", _classificar(certo, motivo),
                           (motivo or "") if certo else f"{c.presente}, esperado {esperado}"))
     return itens
@@ -237,6 +243,10 @@ def relatorio(respostas: list[dict]) -> str:
     return "\n".join(linhas)
 
 
+def gravadas(arquivo: Path) -> list[dict]:
+    return json.loads(arquivo.read_text(encoding="utf-8"))["respostas"]
+
+
 def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
     """Uma chamada paga por nome. Para ao passar do teto, sem perder o que já foi pago."""
     extrator = ExtratorLlm(criar_provedor(Settings()))
@@ -266,12 +276,13 @@ def main(argumentos: list[str]) -> int:
     p = argparse.ArgumentParser(prog="tests.medicao")
     modo = p.add_mutually_exclusive_group(required=True)
     modo.add_argument("--chamadas", type=int, help="quantas chamadas pagas fazer, de 1 a 18")
-    modo.add_argument("--recalcular", type=Path, help="arquivo gravado; não custa nada")
+    modo.add_argument("--recalcular", type=Path, nargs="+",
+                      help="arquivos gravados; não custa nada")
     p.add_argument("--casos", nargs="+", choices=CASOS, default=list(CASOS))
     a = p.parse_args(argumentos)
 
     if a.recalcular:
-        print(relatorio(json.loads(a.recalcular.read_text(encoding="utf-8"))["respostas"]))
+        print(relatorio([r for arquivo in a.recalcular for r in gravadas(arquivo)]))
         return 0
     if not 1 <= a.chamadas <= 18:
         p.error("--chamadas vai de 1 a 18")
