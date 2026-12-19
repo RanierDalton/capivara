@@ -1,0 +1,142 @@
+{
+  "modelo": "gemini-helium",
+  "gravado_em": "2026-12-19",
+  "versao_do_pedido": "41dd6061c94eb0e8",
+  "resposta": {
+    "partes": [
+      {
+        "tipo_pessoa": "PJ",
+        "nome_razao_social": "ACME TECNOLOGIA LTDA",
+        "documento": "99888777000100",
+        "papel_contrato": "reveladora",
+        "cep": "01310100",
+        "trecho_fonte": "ACME TECNOLOGIA LTDA, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº 99.888.777/0001-00, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, doravante REVELADORA;",
+        "pagina": 1
+      },
+      {
+        "tipo_pessoa": "PJ",
+        "nome_razao_social": "BETA SERVIÇOS S.A.",
+        "documento": "99777555000101",
+        "papel_contrato": "receptora",
+        "cep": null,
+        "trecho_fonte": "BETA SERVIÇOS S.A., pessoa jurídica de direito privado, inscrita no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP, doravante RECEPTORA.",
+        "pagina": 1
+      }
+    ],
+    "campos": [
+      {
+        "campo": "vigencia_inicio",
+        "valor": null,
+        "trecho_fonte": null,
+        "pagina": null
+      },
+      {
+        "campo": "vigencia_fim",
+        "valor": null,
+        "trecho_fonte": null,
+        "pagina": null
+      },
+      {
+        "campo": "vigencia_meses",
+        "valor": null,
+        "trecho_fonte": null,
+        "pagina": null
+      },
+      {
+        "campo": "renovacao_automatica",
+        "valor": null,
+        "trecho_fonte": null,
+        "pagina": null
+      },
+      {
+        "campo": "prazo_sigilo_meses",
+        "valor": "36",
+        "trecho_fonte": "As obrigações de confidencialidade permanecerão em vigor por 36 (trinta e seis) meses após o término deste acordo, qualquer que seja o motivo.",
+        "pagina": 1
+      },
+      {
+        "campo": "prazo_aviso_denuncia_dias",
+        "valor": null,
+        "trecho_fonte": null,
+        "pagina": null
+      },
+      {
+        "campo": "valor_multa",
+        "valor": "10000.00",
+        "trecho_fonte": "O descumprimento sujeitará a parte infratora a multa de R$ 10.000,00 (dez mil reais) por dia, sem limitação, até a reparação integral.",
+        "pagina": 1
+      },
+      {
+        "campo": "multa_tem_teto",
+        "valor": "false",
+        "trecho_fonte": "O descumprimento sujeitará a parte infratora a multa de R$ 10.000,00 (dez mil reais) por dia, sem limitação, até a reparação integral.",
+        "pagina": 1
+      }
+    ],
+    "clausulas": [
+      {
+        "clausula_tipo": "definicao_confidencial",
+        "presente": "ambigua",
+        "risco_detectado": "Definição vaga de informação confidencial baseada em 'informações relevantes' e 'bom senso', dificultando a comprovação do que está protegido.",
+        "trecho_fonte": "As partes manterão sigilo sobre informações relevantes, conforme o bom senso.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "excecoes",
+        "presente": "presente",
+        "risco_detectado": null,
+        "trecho_fonte": "Não se considera confidencial a informação que já era de domínio público, que já era conhecida pela RECEPTORA ou cuja divulgação seja exigida por ordem judicial.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "vigencia",
+        "presente": "ambigua",
+        "risco_detectado": "Prazo de vigência indeterminado e subjetivo ('prazo razoável, a critério das partes'), gerando insegurança jurídica sobre a duração do acordo.",
+        "trecho_fonte": "O presente acordo vigorará por prazo razoável, a critério das partes.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "rescisao",
+        "presente": "presente",
+        "risco_detectado": "Não estabelece prazo mínimo de aviso prévio para a notificação de rescisão.",
+        "trecho_fonte": "Qualquer das partes poderá rescindir este acordo a qualquer tempo, mediante notificação escrita à outra parte, sem prejuízo das obrigações de sigilo.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "sigilo_pos_termino",
+        "presente": "presente",
+        "risco_detectado": null,
+        "trecho_fonte": "As obrigações de confidencialidade permanecerão em vigor por 36 (trinta e seis) meses após o término deste acordo, qualquer que seja o motivo.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "devolucao",
+        "presente": "presente",
+        "risco_detectado": null,
+        "trecho_fonte": "Encerrado o acordo, a RECEPTORA deverá devolver ou destruir toda informação confidencial em seu poder no prazo de 10 (dez) dias.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "penalidade",
+        "presente": "presente",
+        "risco_detectado": "Multa diária de R$ 10.000,00 sem teto ou limitação, podendo gerar passivo desproporcional.",
+        "trecho_fonte": "O descumprimento sujeitará a parte infratora a multa de R$ 10.000,00 (dez mil reais) por dia, sem limitação, até a reparação integral.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "foro",
+        "presente": "presente",
+        "risco_detectado": null,
+        "trecho_fonte": "Este acordo é regido pelas leis brasileiras, ficando eleito o foro da Comarca de São Paulo, SP, para dirimir qualquer controvérsia.",
+        "pagina": 1
+      },
+      {
+        "clausula_tipo": "cessao",
+        "presente": "presente",
+        "risco_detectado": null,
+        "trecho_fonte": "Nenhuma das partes poderá ceder este acordo sem consentimento prévio e escrito da outra, obrigando-se os sucessores a qualquer título.",
+        "pagina": 1
+      }
+    ]
+  }
+}

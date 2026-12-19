@@ -8,3 +8,6 @@ __pycache__/
 .env.local
 storage/
 .superpowers/
+
+# Contratos nunca vao para o git
+*.pdf

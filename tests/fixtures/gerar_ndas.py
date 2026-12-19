@@ -86,6 +86,11 @@ FECHO_SEM_DATA = "E, por estarem de acordo, as partes assinam o presente instrum
 VIGENCIA_SEM_DATA_BASE = (
     "O presente acordo vigorará pelo prazo de 12 (doze) meses, a contar da data de sua assinatura."
 )
+# O contrato é datado, mas o prazo não corre dessa data: usá-la seria dedução.
+VIGENCIA_DO_PRIMEIRO_ENVIO = (
+    "Este acordo produzirá efeitos por 18 (dezoito) meses, contados do primeiro envio de "
+    "informações confidenciais pela REVELADORA à RECEPTORA."
+)
 AMBIGUAS = {
     "definicao_confidencial": (
         "As partes manterão sigilo sobre informações relevantes, conforme o bom senso."
@@ -143,6 +148,10 @@ def nda_pessoa_fisica() -> bytes:
 
 def nda_vigencia_sem_data_base() -> bytes:
     return _montar(PARTES_PJ, CLAUSULAS | {"vigencia": VIGENCIA_SEM_DATA_BASE}, FECHO_SEM_DATA)
+
+
+def nda_prazo_do_primeiro_envio() -> bytes:
+    return _montar(PARTES_PJ, CLAUSULAS | {"vigencia": VIGENCIA_DO_PRIMEIRO_ENVIO}, FECHO_COM_DATA)
 
 
 def pdf_escaneado_sem_texto() -> bytes:

@@ -19,6 +19,24 @@ from capivara.settings import Settings
 RAIZ = Path(__file__).resolve().parents[1]
 
 
+def pytest_collection_modifyitems(config, items):
+    # `-m "not integracao"` também selecionaria os testes pagos: eles exigem pedido explícito.
+    if "live" not in config.option.markexpr:
+        for item in items:
+            if item.get_closest_marker("live"):
+                item.add_marker(pytest.mark.skip(reason="custa dinheiro; rode com -m live"))
+
+
+def pytest_terminal_summary(terminalreporter):
+    from tests.avaliacao import chamadas, gasto
+
+    for nome, r in chamadas:
+        terminalreporter.write_line(
+            f"{nome}: {r.modelo}, {r.tokens_entrada}+{r.tokens_saida} tokens, US$ {r.custo_usd}")
+    if chamadas:
+        terminalreporter.write_line(f"custo total: US$ {gasto()}")
+
+
 def config_alembic(engine: sa.Engine) -> Config:
     cfg = Config(str(RAIZ / "alembic.ini"))
     cfg.attributes["url"] = engine.url

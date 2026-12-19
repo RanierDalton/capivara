@@ -42,4 +42,5 @@ testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integracao: precisa do docker compose de pé (Postgres e MinIO)",
+    "live: chama o modelo de verdade e custa dinheiro; só roda com -m live",
 ]

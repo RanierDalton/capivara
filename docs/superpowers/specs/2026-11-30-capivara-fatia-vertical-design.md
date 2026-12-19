@@ -541,6 +541,17 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
    mortas do Postgres até o `VACUUM`, e só servem junto com a KEK; `retencao_ate` não dispara
    nada; o que foi enviado ao provedor de LLM segue a retenção dele.
 
+**D31 — Decisões da Tarefa 12 (2026-12-19).**
+
+1. **O teste ao vivo exige acerto total contra um gabarito**, e não 80% de ancoragem: com
+   contratos sintéticos, qualquer erro é achado.
+2. **Teste pago só com `-m live` explícito**, com no máximo 3 chamadas e US$ 1 por execução,
+   somando o gravador, conferidos antes de cada chamada.
+3. **Só se grava resposta que bate com o gabarito.** Cada gravação guarda modelo, data e hash
+   do prompt e do esquema; hash diferente gera aviso na suíte.
+4. **Resultado:** 12 chamadas ao `gemini-helium`, seis NDAs duas vezes, acerto total, cerca de
+   US$ 0,40 a preço de tabela. A Anthropic segue sem teste com chave real.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

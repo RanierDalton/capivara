@@ -31,7 +31,17 @@ Um **eval** é um conjunto de entradas com critério de acerto, e seu resultado 
 
 **Limites da API verificados sem chamá-la.** `test_anthropic_schema_respeita_os_limites_da_api` conta as uniões do esquema, porque ultrapassar 16 só apareceria como erro 400 em execução.
 
-**A fixture atual foi escrita à mão.** `tests/fixtures/extracoes.py` descreve o que se espera do modelo, não o que ele de fato devolve. Ela prova que o código funciona com uma resposta ideal. A Tarefa 12 vai gravar respostas reais, e as diferenças serão achados.
+**As fixtures são respostas reais.** A primeira foi escrita à mão, e descrevia o que se esperava do modelo. As seis atuais, em `tests/fixtures/gravadas/`, vieram de chamadas pagas. A diferença apareceu: o modelo cita trechos mais longos e repete a mesma frase em dois campos. Nenhum código precisou mudar, mas só agora isso está provado.
+
+**O eval compara com um gabarito** (`tests/avaliacao.py`, função `problemas`). Cada NDA tem os valores certos anotados. Onde duas leituras são defensáveis, o gabarito aceita as duas, em vez de premiar um palpite.
+
+**O avaliador também é testado.** `test_gabarito_percebe_resposta_errada` estraga uma resposta de cinco formas e exige que todas sejam notadas. Um avaliador que nunca reclama daria nota máxima a qualquer modelo.
+
+**Gastar exige intenção.** O teste pago é pulado sem `-m live`, inclusive com `-m "not integracao"`, que o selecionaria por descuido. Há limite de três chamadas e de US$ 1 por execução, conferido antes de cada chamada.
+
+**Gravação velha avisa.** Cada arquivo guarda um hash do prompt e do esquema. Se eles mudarem, a suíte emite um aviso, e não uma falha, porque regravar custa dinheiro.
+
+**O resultado.** Seis NDAs, duas vezes cada, com acerto total em 2026-12-19. Os valores não variaram; as citações e os comentários, sim.
 
 ## Alternativas e por que não
 
@@ -51,7 +61,9 @@ Um **eval** é um conjunto de entradas com critério de acerto, e seu resultado 
 
 - Fixture ideal demais esconde problemas. Respostas reais trazem espaços, variações e campos nulos inesperados.
 - Fixture gravada envelhece quando o prompt ou o modelo muda.
-- Três contratos é uma amostra pequena. Serve de alarme, não de medida de precisão.
+- Seis contratos é uma amostra pequena. Serve de alarme, não de medida de precisão.
+- **100% de acerto é um sinal sobre o teste.** Os NDAs foram escritos por quem escreveu o prompt, são curtos e limpos. O próximo passo de um eval assim é procurar casos que ele erre.
+- **Exemplo do prompt repetido no teste.** O prompt ensina o caso "12 meses a contar da assinatura", e um dos NDAs dizia quase isso. Por isso existe outro, com prazo contado do primeiro envio de informações num contrato datado.
 - Sem teto de gasto, um laço com erro em teste ao vivo custa dinheiro de verdade.
 
 ## Para ir além

@@ -822,6 +822,7 @@ git commit -m "feat: expurgo por destruicao de chave e prova de privacidade em r
 @pytest.mark.parametrize("gerador", [nda_completo, nda_sem_multa, nda_ambiguo])
 def test_extracao_real_valida_e_ancorada(gerador):
     r = ExtratorLlm(criar_provedor(settings)).extrair(gerador())
+    # Versão final: compara com o gabarito de tests/avaliacao.py e exige acerto total (D31).
     assert len(r.extracao.clausulas) == 9
     gabarito = extrair_texto(gerador())
     ancorados = [c for c in r.extracao.campos
