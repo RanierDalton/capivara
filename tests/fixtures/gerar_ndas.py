@@ -1,0 +1,153 @@
+"""NDAs sintéticos. Nomes e documentos são fictícios, com dígitos verificadores válidos.
+
+Os textos ficam expostos em constantes para que os testes saibam o gabarito.
+"""
+
+from io import BytesIO
+
+from PIL import Image, ImageDraw
+from reportlab.lib.enums import TA_JUSTIFY
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfgen import canvas
+from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Spacer
+
+PARTES_PJ = (
+    "ACME TECNOLOGIA LTDA, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº "
+    "11.222.333/0001-81, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, "
+    "doravante REVELADORA; e BETA SERVIÇOS S.A., pessoa jurídica de direito privado, inscrita "
+    "no CNPJ sob o nº 12.345.678/0001-95, com sede em São Paulo, SP, doravante RECEPTORA."
+)
+PARTES_PF = (
+    "MARIA EXEMPLO DA SILVA, brasileira, inscrita no CPF sob o nº 123.456.789-09, doravante "
+    "REVELADORA; e JOÃO EXEMPLO DE SOUZA, brasileiro, inscrito no CPF sob o nº 987.654.321-00, "
+    "doravante RECEPTORA."
+)
+
+# As chaves são os nove tipos do checklist (D7 e D11).
+CLAUSULAS = {
+    "definicao_confidencial": (
+        "Considera-se informação confidencial todo dado técnico, comercial ou financeiro "
+        "revelado por uma parte à outra, por qualquer meio, identificado ou não como sigiloso."
+    ),
+    "excecoes": (
+        "Não se considera confidencial a informação que já era de domínio público, que já era "
+        "conhecida pela RECEPTORA ou cuja divulgação seja exigida por ordem judicial."
+    ),
+    "vigencia": (
+        "O presente acordo vigorará por 24 (vinte e quatro) meses, com início em 1º de dezembro "
+        "de 2026 e término em 30 de novembro de 2028, renovando-se automaticamente por igual "
+        "período, salvo denúncia por escrito com antecedência mínima de 60 (sessenta) dias."
+    ),
+    "rescisao": (
+        "Qualquer das partes poderá rescindir este acordo a qualquer tempo, mediante "
+        "notificação escrita à outra parte, sem prejuízo das obrigações de sigilo."
+    ),
+    "sigilo_pos_termino": (
+        "As obrigações de confidencialidade permanecerão em vigor por 36 (trinta e seis) meses "
+        "após o término deste acordo, qualquer que seja o motivo."
+    ),
+    "devolucao": (
+        "Encerrado o acordo, a RECEPTORA deverá devolver ou destruir toda informação "
+        "confidencial em seu poder no prazo de 10 (dez) dias."
+    ),
+    "penalidade": (
+        "O descumprimento das obrigações aqui previstas sujeitará a parte infratora ao pagamento "
+        "de multa de R$ 50.000,00 (cinquenta mil reais), limitada a esse valor a soma de todas "
+        "as penalidades."
+    ),
+    "foro": (
+        "Este acordo é regido pelas leis brasileiras, ficando eleito o foro da Comarca de São "
+        "Paulo, SP, para dirimir qualquer controvérsia."
+    ),
+    "cessao": (
+        "Nenhuma das partes poderá ceder este acordo sem consentimento prévio e escrito da "
+        "outra, obrigando-se os sucessores a qualquer título."
+    ),
+}
+TITULOS = {
+    "definicao_confidencial": "Da informação confidencial",
+    "excecoes": "Das exceções",
+    "vigencia": "Da vigência",
+    "rescisao": "Da rescisão",
+    "sigilo_pos_termino": "Do sigilo após o término",
+    "devolucao": "Da devolução ou destruição",
+    "penalidade": "Da penalidade",
+    "foro": "Do foro e da lei aplicável",
+    "cessao": "Da cessão e sucessão",
+}
+FECHO_COM_DATA = "São Paulo, 1º de dezembro de 2026."
+FECHO_SEM_DATA = "E, por estarem de acordo, as partes assinam o presente instrumento."
+
+VIGENCIA_SEM_DATA_BASE = (
+    "O presente acordo vigorará pelo prazo de 12 (doze) meses, a contar da data de sua assinatura."
+)
+AMBIGUAS = {
+    "definicao_confidencial": (
+        "As partes manterão sigilo sobre informações relevantes, conforme o bom senso."
+    ),
+    "vigencia": "O presente acordo vigorará por prazo razoável, a critério das partes.",
+    "penalidade": (
+        "O descumprimento sujeitará a parte infratora a multa de R$ 10.000,00 (dez mil reais) "
+        "por dia, sem limitação, até a reparação integral."
+    ),
+}
+
+
+def _rodape(pagina: canvas.Canvas, doc: SimpleDocTemplate) -> None:
+    pagina.setFont("Helvetica", 8)
+    pagina.drawCentredString(A4[0] / 2, 30, f"Página {doc.page}")
+
+
+def _montar(partes: str, clausulas: dict[str, str], fecho: str) -> bytes:
+    corpo = ParagraphStyle(
+        "corpo", fontName="Helvetica", fontSize=11, leading=16, alignment=TA_JUSTIFY
+    )
+    titulo = ParagraphStyle("titulo", parent=corpo, fontName="Helvetica-Bold", spaceBefore=10)
+    itens = [
+        Paragraph("ACORDO DE CONFIDENCIALIDADE", titulo), Spacer(1, 12),
+        Paragraph(partes, corpo), Spacer(1, 12),
+    ]
+    for n, (tipo, texto) in enumerate(clausulas.items(), start=1):
+        itens.append(KeepTogether([
+            Paragraph(f"CLÁUSULA {n}ª - {TITULOS[tipo]}", titulo), Paragraph(texto, corpo),
+        ]))
+    itens += [Spacer(1, 24), Paragraph(fecho, corpo)]
+    saida = BytesIO()
+    # invariant: mesma entrada gera os mesmos bytes, sem data de criação.
+    doc = SimpleDocTemplate(saida, pagesize=A4, invariant=1, title="NDA sintético")
+    doc.build(itens, onFirstPage=_rodape, onLaterPages=_rodape)
+    return saida.getvalue()
+
+
+def nda_completo() -> bytes:
+    return _montar(PARTES_PJ, CLAUSULAS, FECHO_COM_DATA)
+
+
+def nda_sem_multa() -> bytes:
+    sem = {tipo: texto for tipo, texto in CLAUSULAS.items() if tipo != "penalidade"}
+    return _montar(PARTES_PJ, sem, FECHO_COM_DATA)
+
+
+def nda_ambiguo() -> bytes:
+    return _montar(PARTES_PJ, CLAUSULAS | AMBIGUAS, FECHO_COM_DATA)
+
+
+def nda_pessoa_fisica() -> bytes:
+    return _montar(PARTES_PF, CLAUSULAS, FECHO_COM_DATA)
+
+
+def nda_vigencia_sem_data_base() -> bytes:
+    return _montar(PARTES_PJ, CLAUSULAS | {"vigencia": VIGENCIA_SEM_DATA_BASE}, FECHO_SEM_DATA)
+
+
+def pdf_escaneado_sem_texto() -> bytes:
+    """Página que é só uma foto do texto, como sai de um scanner."""
+    imagem = Image.new("L", (800, 1100), "white")
+    ImageDraw.Draw(imagem).text((80, 80), "ACORDO DE CONFIDENCIALIDADE", fill="black")
+    saida = BytesIO()
+    pagina = canvas.Canvas(saida, pagesize=A4, invariant=1)
+    pagina.drawImage(ImageReader(imagem), 0, 0, *A4)
+    pagina.save()
+    return saida.getvalue()
