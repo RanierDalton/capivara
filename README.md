@@ -6,7 +6,7 @@ Análise auditável de acordos de confidencialidade (NDA) brasileiros. Você env
 
 > **É uma triagem, não um parecer.** O resultado aponta pontos de atenção e não substitui avaliação jurídica.
 
-Projeto de estudo e portfólio, na Fase 0: só API e testes, sem tela e sem login.
+Projeto de estudo e portfólio, na Fase 0: API, uma tela de revisão e testes. Sem login.
 
 ## A ideia
 
@@ -54,9 +54,19 @@ uv run alembic upgrade head
 uv run uvicorn capivara.main:app --port 8765
 ```
 
-A documentação interativa fica em `http://127.0.0.1:8765/docs`.
+Abra `http://127.0.0.1:8765` para enviar e revisar contratos. A documentação da API fica em `/docs`.
 
 > **Camada gratuita do Gemini:** o Google pode usar e revisar o que for enviado. Use só NDAs fictícios. Contrato real exige a camada paga.
+
+### Ver a tela sem chave de API
+
+Abre quatro NDAs fictícios já analisados, com respostas reais gravadas. Não chama o modelo, e só precisa do Docker, do `uv sync` e do `.env` copiado:
+
+```powershell
+uv run python -m tests.demonstracao
+```
+
+A tela fica em `http://127.0.0.1:8766`. Ctrl+C encerra e apaga o banco temporário.
 
 ### Um NDA de exemplo
 
@@ -75,6 +85,9 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 | Rota | O que faz |
 |---|---|
 | `POST /contratos` | recebe o PDF e analisa em segundo plano (202) |
+| `GET /` | tela para enviar e revisar |
+| `GET /contratos` | lista os 100 mais novos |
+| `GET /contratos/{id}/arquivo` | PDF original, com o CPF inteiro se houver |
 | `GET /contratos/{id}` | extração, validações, score e alertas |
 | `GET /contratos/{id}/score` | só o score, com cada penalidade |
 | `POST /contratos/{id}/revisao` | confirma ou corrige; exige todo item com `pendencia`, como vigência, multa e cláusula ambígua |
@@ -147,6 +160,7 @@ O modelo apontou as contradições entre o quadro e o corpo e não caiu nos núm
 
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
+- **A tela não tem teste automático de navegador.** Rotas e cabeçalhos têm; cliques e formulários foram testados à mão.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.
 - **O expurgo não alcança cópias:** backups e o log do Postgres podem guardar a chave antiga por um tempo, e o provedor de LLM segue a retenção dele.
 

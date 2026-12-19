@@ -23,7 +23,7 @@ Qualquer estado pode passar para `expurgado`, e de lá não se volta.
 
 ## Como foi aplicado aqui
 
-**Conferir antes de gravar** (`src/capivara/api/rotas.py:48`). Assinatura `%PDF-`, tamanho e número de páginas são checados antes de gerar chave, gravar linha ou subir arquivo. Arquivo recusado não deixa rastro.
+**Conferir antes de gravar** (`src/capivara/api/rotas.py:52`). Assinatura `%PDF-`, tamanho e número de páginas são checados antes de gerar chave, gravar linha ou subir arquivo. Arquivo recusado não deixa rastro.
 
 **Texto antes do modelo** (`src/capivara/servicos/pipeline.py:156`). Um PDF digitalizado falha na leitura local, de graça. Se o modelo viesse antes, cada um custaria alguns centavos de dólar para terminar no mesmo erro.
 
@@ -41,7 +41,7 @@ Qualquer estado pode passar para `expurgado`, e de lá não se volta.
 
 **Erro sem conteúdo** (`src/capivara/servicos/pipeline.py:122`). Falhas previstas têm mensagem segura. Das outras, o log guarda o tipo e o caminho no código, e nunca a mensagem, que pode citar o contrato.
 
-**O PDF não toca o disco** (`src/capivara/main.py:30`). O Starlette grava uploads acima de 1 MB em arquivo temporário, em claro. Cifrar no banco e no blob não adiantaria nada. O limite foi elevado para manter o arquivo na memória, e a requisição grande demais é recusada antes de ser lida.
+**O PDF não toca o disco** (`src/capivara/main.py:38`). O Starlette grava uploads acima de 1 MB em arquivo temporário, em claro. Cifrar no banco e no blob não adiantaria nada. O limite foi elevado para manter o arquivo na memória, e a requisição grande demais é recusada antes de ser lida.
 
 ## Alternativas e por que não
 
@@ -64,7 +64,7 @@ Qualquer estado pode passar para `expurgado`, e de lá não se volta.
 - **Enviar o mesmo PDF duas vezes** cria dois contratos e paga duas análises. Aqui, só o processamento é idempotente, o upload não.
 - **`async def` com código bloqueante** trava o servidor inteiro. As rotas são `def` comuns, e o FastAPI as executa em threads.
 - **Confiar no nome ou no tipo do arquivo.** Quem envia escolhe os dois. O conteúdo é que decide.
-- **API sem login.** Ela só deve escutar em `127.0.0.1`. Mesmo assim, um site aberto no navegador poderia tentar alcançá-la, e por isso só nomes de host locais são aceitos (`src/capivara/main.py:49`).
+- **API sem login.** Ela só deve escutar em `127.0.0.1`. Mesmo assim, um site aberto no navegador poderia tentar alcançá-la, e por isso só nomes de host locais são aceitos (`src/capivara/main.py:71`).
 
 ## Para ir além
 

@@ -39,7 +39,8 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 
 ## 3. Não-objetivos (ficam para fases seguintes)
 
-- Frontend de qualquer tipo. Decisão do usuário: **só API + testes**.
+- Frontend de qualquer tipo. Decisão do usuário: **só API + testes**. Revisto depois da
+  fatia pronta: há uma tela de revisão (D34).
 - Envio real de e-mail/alerta. As linhas de alerta são calculadas e persistidas;
   nada é despachado.
 - Celery/RabbitMQ. Processamento assíncrono usa `BackgroundTasks` do FastAPI.
@@ -85,7 +86,7 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 | Scaffold completo | Base pronta (Celery, Docker, CI, 13 entidades migradas) e nenhuma pergunta de produto respondida. |
 
 Dentro da fatia, o usuário escolheu **só API + testes** sobre "API + tela mínima"
-e "CLI + API": frontend não entra agora.
+e "CLI + API": frontend não entra agora. A tela veio depois, em D34.
 
 ### 6.2 Como o PDF chega ao modelo
 
@@ -137,6 +138,9 @@ GET /contratos/{id}        -> contrato + extração + validações + score + ale
 GET /contratos/{id}/score  -> score com breakdown completo
 POST /contratos/{id}/revisao -> confirma ou corrige campos/cláusulas (D14)
 DELETE /contratos/{id}      -> expurga: apaga blob, destrói DEK (D15)
+GET /contratos              -> lista, sem decifrar nada (D34)
+GET /contratos/{id}/arquivo -> PDF original, decifrado em memória (D34)
+GET /                       -> tela de revisão (D34)
 GET  /healthz
 ```
 
@@ -594,6 +598,30 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
 5. **Efeito nas respostas gravadas:** alarmes falsos de 21 para 19, todos no OCR ruim. A linha de
    base do código caiu de 4 para 2, ambos por quebra de página. Contrato já analisado mantém a
    conferência antiga.
+
+**D34 — Tela de revisão (2026-12-19).** Revê o não-objetivo "frontend" da seção 3.
+
+1. **HTML, CSS e JavaScript puros, servidos pela própria API.** São duas telas e um formulário.
+   Um framework traria outra cadeia de dependências e um passo de build. Se a tela crescer, com
+   login e vários revisores, a escolha deve ser refeita.
+2. **O PDF fica ao lado dos itens**, e cada item abre a página citada. Revisar sem ver o
+   original seria só concordar com o modelo. O trecho não é destacado dentro do PDF: o leitor é
+   o do navegador, que só aceita o número da página.
+3. **Não existe "confirmar tudo".** O botão de concluir só libera depois de uma decisão por item
+   obrigatório. Isso não impede confirmar sem ler, mas não convida a isso.
+4. **Texto do contrato é hostil.** Ele entra na página só como texto, nunca como HTML, e a
+   política de conteúdo bloqueia script embutido e qualquer endereço de fora.
+5. **Nada fica salvo no navegador.** As respostas vão com `no-store`, para o navegador não guardar
+   em claro o que o banco guarda cifrado. O custo: decisão não enviada se perde ao fechar a
+   página, que avisa antes.
+6. **O PDF mostra o CPF inteiro**, que o resto da API mascara, e o leitor permite baixar o
+   arquivo em claro. É o preço de conferir com o original. Sem login, quem alcança a porta vê tudo.
+7. **A lista não decifra nada.** Pessoa física aparece como "Pessoa física". Traz os 100
+   contratos mais novos, sem paginação.
+8. **Valor digitado em formato duvidoso é recusado.** "50.000" é cinquenta mil; "50.00" pode ser
+   cinquenta ou um erro, e a tela pede de novo.
+9. **Verificação:** rotas, cabeçalhos e a ausência de `innerHTML` têm teste automático. O
+   comportamento da tela foi testado à mão no navegador, e nada na CI o repete.
 
 ## 10. Modelo de dados da fatia
 
