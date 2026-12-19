@@ -9,6 +9,8 @@ from capivara.db.base import Base
 from capivara.db.models import Contrato, Organizacao, Parte, ScoreRisco
 from tests.conftest import config_alembic
 
+pytestmark = pytest.mark.integracao
+
 TABELAS = {
     "organizacoes", "usuarios", "contratos", "partes", "campos_extraidos",
     "validacoes_cadastrais", "analises_clausulas", "scores_risco", "alertas", "revisoes",
