@@ -18,7 +18,7 @@
 - Pesos da Fase 0: `risco_composto = 0.333 × risco_cadastral + 0.667 × risco_contratual`, renormalizados de 0,15/0,30 sobre 0,45 (D2). `risco_judicial` e `risco_sancoes` ficam `NULL`.
 - Faixas: baixo `< 30`; médio `30 ≤ x ≤ 60`; alto `60 < x ≤ 85`; crítico `> 85` (D12).
 - Toda penalidade vem de `config/score_nda.yaml`. Nenhum número de score hard-coded em código Python.
-- Cifrado em repouso (D15): PDF, `texto_gabarito`, `trecho_fonte`, `valor_extraido`, `valor_corrigido`, payload bruto do LLM, `valor_antes`/`valor_depois`. CPF nunca tem coluna própria — só `cpf_mascarado` e `cpf_hash`.
+- Cifrado em repouso (D15): PDF, `texto_gabarito`, `trecho_fonte`, `valor_extraido`, `valor_corrigido`, payload bruto do LLM, `valor_antes`/`valor_depois`, `risco_detectado`, nome de pessoa física. CPF nunca tem coluna própria — só `cpf_mascarado` e `cpf_hash`.
 - Em claro: CNPJ, razão social, datas, score, breakdown, nomes de cláusula.
 - `scores_risco` é append-only. Correção gera linha nova; `UPDATE` nessa tabela é bug.
 - Todo payload com score carrega `aviso` fixo de triagem automatizada (D10).
@@ -659,7 +659,7 @@ def test_cpf_sai_mascarado_na_resposta(cliente): ...
 
 - [ ] **Step 3: Implementar rotas, `main.py` e `processar`**
 
-`POST /contratos` valida o magic number `%PDF-`, o tamanho e a contagem de páginas **antes** de gerar DEK ou gravar linha; só então cifra, sobe ao blob, cria o contrato em `recebido` e agenda o `BackgroundTask`. `processar` percorre os oito passos do spec; exceção em qualquer passo grava `status = erro` com motivo. Dependências entram por injeção, para que o teste passe fakes.
+`POST /contratos` valida o magic number `%PDF-`, o tamanho e a contagem de páginas **antes** de gerar DEK ou gravar linha; só então cifra, sobe ao blob, cria o contrato em `recebido` e agenda o `BackgroundTask`. `processar` percorre os oito passos do spec; exceção em qualquer passo grava `status = erro` com motivo. Dependências entram por injeção, para que o teste passe fakes. Uma migração de dados semeia a organização e o usuário "revisor padrão" (spec §3 e D13).
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -748,8 +748,12 @@ def test_expurgo_apaga_blob_destroi_dek_e_marca_status():
     assert contrato.status == "expurgado" and contrato.dek_embrulhada is None
     assert not blob.existe(contrato.arquivo_url)
 
-def test_apos_expurgo_o_que_restou_nao_decifra():
-    with pytest.raises(FalhaDeDecifracao): decifrar_texto(campo.valor_extraido, dek_antiga)
+def test_apos_expurgo_a_dek_nao_e_recuperavel_do_banco():
+    # Quem guardasse a DEK em claro ainda decifraria: a prova e que ela nao sobra em lugar nenhum.
+    embrulhada = contrato.dek_embrulhada
+    expurgar(cid, s, blob)
+    assert embrulhada not in dump_binario_do_banco(s)
+    with pytest.raises(FalhaDeDecifracao): decifrar_texto(campo.valor_extraido, gerar_dek())
 
 def test_delete_de_id_inexistente_responde_404(cliente): ...
 def test_expurgo_e_idempotente(): ...

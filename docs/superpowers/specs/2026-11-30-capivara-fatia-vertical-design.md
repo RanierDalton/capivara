@@ -2,7 +2,7 @@
 
 Data: 2026-11-30
 Fonte de requisitos: Notion, "🦫 Capivara — Agente de Análise de Documentos e Contratos (RH/Jurídico)"
-Status: aguardando aprovação
+Status: aprovado em 2026-12-18, com as correções de D21
 
 ---
 
@@ -73,7 +73,7 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 | Credencial Anthropic a configurar | `ANTHROPIC_API_KEY` vazia, `ant` ausente, sem profile em `~/.config/anthropic`; o usuário vai configurar | A chave entra antes da etapa de prompt; fixtures são **gravadas de corrida real** (ver D17) |
 | BrasilAPI sem SLA, mantida pela comunidade | página do Notion | Timeout curto, cache local por CNPJ/CEP, falha de rede vira dimensão cadastral "indeterminada", nunca score otimista |
 | **BrasilAPI não tem endpoint de CPF** | verificação do catálogo da API | Ver §9, decisão D3 — a página do Notion afirma validação de CPF via BrasilAPI; isso não existe |
-| Conta GitHub do projeto: `RanierDalton` | usuário | Token ativo no `gh` não tem escopo `workflow`; CI via Actions precisa de escopo adicional ou push manual do arquivo |
+| Conta GitHub do projeto: `RanierDalton` | usuário | Token ativo no `gh` já tem escopo `workflow` (verificado em 2026-12-18); CI via Actions não tem impedimento |
 
 ## 6. Abordagens consideradas
 
@@ -213,7 +213,7 @@ contratos. O CNPJ, por ser dado público de pessoa jurídica, fica em claro.
 
 **D5 — Trecho não ancorado.** Campo cujo `trecho_fonte` não é encontrado na
 camada de texto (comparação normalizada: minúsculas, espaços colapsados,
-acentos preservados) não é descartado nem aceito: vai para o banco com
+acentos removidos) não é descartado nem aceito: vai para o banco com
 `ancoragem: "nao_ancorado"`, entra na lista de revisão obrigatória, e o contrato
 termina em `status = aguardando_revisao`. PDF sem camada de texto (escaneado)
 sai como `erro` com motivo explícito — OCR é fase seguinte.
@@ -224,7 +224,7 @@ esses três campos nascem `revisado_por_humano = false`, e o contrato só chega 
 `concluido` depois de `POST /contratos/{id}/revisao`.
 
 **D7 — Checklist de NDA.** Cláusulas verificadas: definição de informação
-confidencial, exceções à confidencialidade, prazo de vigência, prazo de sigilo
+confidencial, exceções à confidencialidade, prazo de vigência, rescisão, prazo de sigilo
 pós-término, obrigação de devolução/destruição, penalidade por descumprimento,
 foro/lei aplicável, cessão e sucessão. Cada uma: presente/ausente/ambígua, com
 trecho. O checklist e as penalidades vivem em `config/score_nda.yaml`,
@@ -331,6 +331,8 @@ repouso em lugar nenhum:
 - **Cifrado em repouso:** o PDF original, a `texto_gabarito`, os
   `trecho_fonte`, os valores extraídos e corrigidos, e o payload bruto de
   resposta do LLM.
+- **Nome de pessoa física é cifrado** (`partes.nome_cifrado`); a coluna em claro
+  `nome_razao_social` só aceita pessoa jurídica, por `CHECK` no banco.
 - **Em claro:** CNPJ e razão social (dado público de pessoa jurídica), datas,
   score, breakdown e nomes de cláusula — é o que o breakdown precisa expor para
   ser auditável.
@@ -386,6 +388,25 @@ chamada, num só modelo `ExtracaoNDA` — a rejeição de "segunda chamada" em �
 era sobre verificação, mas vale aqui pelo mesmo motivo de custo e latência. A
 estimativa de custo de §8 pressupõe isso.
 
+**D21 — Correções da aprovação (2026-12-18).** Lacunas achadas ao reler o
+design antes de implementar:
+
+1. `contratos` ganha `texto_gabarito` e `payload_llm`, cifrados: D15 mandava
+   cifrá-los, mas nenhuma tabela os guardava. Ganha também `erro_motivo`, em
+   claro, que nunca deve conter conteúdo do documento.
+2. Nome de pessoa física vai cifrado em `partes.nome_cifrado` (D15).
+3. `partes` e `analises_clausulas` ganham `trecho_fonte`, `pagina` e
+   `ancoragem`: o objetivo 2 exige trecho verificável em toda informação
+   extraída, não só nos campos.
+4. `analises_clausulas` ganha `presente_corrigido` e `revisado_em`: D14 proíbe
+   sobrescrever a saída do modelo, e isso vale para cláusula também.
+   `risco_detectado` é texto livre do modelo sobre o contrato, logo é cifrado.
+5. O expurgo é provado pela impossibilidade de recuperar a DEK a partir do
+   banco e da KEK. Quem tivesse guardado a DEK em claro ainda decifraria;
+   por isso ela nunca é persistida nem registrada em log.
+6. O MinIO saiu do Docker Hub e o quay.io passou a exigir login. O compose usa a
+   imagem mantida pela Chainguard, fixada por digest.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -395,11 +416,11 @@ correções de D13 e as adições de D14/D15 marcadas.
 |---|---|
 | `organizacoes` | `nome`, `cnpj` |
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
-| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+ |
-| `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social`, `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+ |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+ |
+| `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
 | `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |
-| `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `risco_detectado`, `revisado_por_humano`, `revisor_id` |
+| `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `presente_corrigido`+, `risco_detectado`🔒, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+, `revisado_por_humano`, `revisor_id`, `revisado_em`+ |
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
 | `alertas` | `contrato_id`, `tipo`, `data_alvo`, `status`, `canal` |
 | `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
@@ -436,5 +457,5 @@ As colunas `score_*` guardam **risco** (D1), não saúde. Não criadas nesta fat
    `revisoes`, score novo em `scores_risco` (a linha antiga intacta), e
    `concluido`. Um teste compara os dois scores e o breakdown de cada um.
 8. `DELETE /contratos/{id}` deixa o contrato em `expurgado`, o blob ausente, e
-   uma tentativa de decifrar o que restou falha.
+   a DEK irrecuperável a partir do banco e da KEK.
 9. `README.md` explica como rodar, e `docs/` guarda esta decisão.
