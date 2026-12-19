@@ -776,7 +776,7 @@ def test_trecho_com_cpf_sai_mascarado_na_api(cliente): ...
 
 - [ ] **Step 3: Implementar `expurgo.py` e a rota `DELETE`**
 
-`expurgar` apaga o objeto, zera `dek_embrulhada`, grava `status = expurgado` e mantém as linhas (agora ilegíveis) para trilha. A máscara de CPF na saída é aplicada na camada de resposta, em `api/esquemas.py`, não no banco.
+`expurgar` apaga o objeto, zera `dek_embrulhada`, trata `cpf_mascarado`, `cpf_hash` e `parte_ref` (em claro, logo não cobertos pela destruição da DEK; a decidir: zerar ou manter `parte_ref` para histórico), grava `status = expurgado` e mantém as linhas (agora ilegíveis) para trilha. A máscara de CPF na saída é aplicada na camada de resposta, em `api/esquemas.py`, não no banco.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
