@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      # Actions fixadas por commit: uma tag pode ser trocada por quem controla o repositório dela.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          enable-cache: true
+      - name: Instalar dependências
+        run: uv sync --locked
+      - name: Subir Postgres e MinIO
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Migrar e comparar com os modelos
+        run: |
+          uv run alembic upgrade head
+          uv run alembic check
+      # Sem chave de API: os testes pagos (`-m live`) são pulados.
+      - name: Testes
+        run: uv run pytest -q
+      - name: Logs dos serviços
+        if: failure()
+        run: docker compose logs --tail 50

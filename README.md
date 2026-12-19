@@ -1,5 +1,7 @@
 # Capivara
 
+[![CI](https://github.com/RanierDalton/capivara/actions/workflows/ci.yml/badge.svg)](https://github.com/RanierDalton/capivara/actions/workflows/ci.yml)
+
 Análise auditável de acordos de confidencialidade (NDA) brasileiros. Você envia um PDF e recebe as partes, os prazos, os valores, as cláusulas, a situação cadastral dos CNPJs e um score de risco explicado ponto a ponto.
 
 > **É uma triagem, não um parecer.** O resultado aponta pontos de atenção e não substitui avaliação jurídica.
@@ -90,6 +92,8 @@ Precisa do Docker de pé, mas não de chave de API nem de internet. Sem o Docker
 ```powershell
 uv run pytest -m "not integracao"
 ```
+
+O GitHub Actions roda a suíte gratuita a cada pull request e a cada envio para a `main`.
 
 **O teste pago** chama o modelo de verdade com três NDAs fictícios, por cerca de US$ 0,10 a preço de tabela. Ele só roda quando pedido e para em três chamadas ou US$ 1 por execução:
 
