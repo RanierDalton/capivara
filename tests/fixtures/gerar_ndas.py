@@ -1,4 +1,7 @@
-"""NDAs sintéticos. Nomes e documentos são fictícios, com dígitos verificadores válidos.
+"""NDAs sintéticos. Os nomes são inventados e os documentos têm dígitos verificadores válidos.
+
+Os dois CNPJs não constavam na BrasilAPI em 2026-12-18. Números de exemplo comuns, como
+11.222.333/0001-81, pertencem a entidades e pessoas reais.
 
 Os textos ficam expostos em constantes para que os testes saibam o gabarito.
 """
@@ -15,9 +18,9 @@ from reportlab.platypus import KeepTogether, Paragraph, SimpleDocTemplate, Space
 
 PARTES_PJ = (
     "ACME TECNOLOGIA LTDA, pessoa jurídica de direito privado, inscrita no CNPJ sob o nº "
-    "11.222.333/0001-81, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, "
+    "99.888.777/0001-00, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, "
     "doravante REVELADORA; e BETA SERVIÇOS S.A., pessoa jurídica de direito privado, inscrita "
-    "no CNPJ sob o nº 12.345.678/0001-95, com sede em São Paulo, SP, doravante RECEPTORA."
+    "no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP, doravante RECEPTORA."
 )
 PARTES_PF = (
     "MARIA EXEMPLO DA SILVA, brasileira, inscrita no CPF sob o nº 123.456.789-09, doravante "

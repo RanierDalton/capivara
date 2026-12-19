@@ -82,7 +82,7 @@ def test_item_do_checklist_faltando_ou_repetido_e_rejeitado(lista):
 def test_devolve_extracao_tokens_e_payload(api, extrator):
     r = extrator.extrair(ndas.nda_completo())
     assert len(api.pedidos) == 1
-    assert r.extracao.partes[0].documento == "11222333000181"
+    assert r.extracao.partes[0].documento == "99888777000100"
     assert (r.tokens_entrada, r.tokens_saida) == (12_000, 2_000)
     assert json.loads(r.payload_bruto) == extracoes.nda_completo()
 

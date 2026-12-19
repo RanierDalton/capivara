@@ -31,7 +31,7 @@ Classes de entrada que o spec implica e nenhuma tarefa exercita por si. Cada lin
 
 1. **Arquivo que não é PDF** (`.exe` renomeado, PDF truncado) → `400` com motivo, nada persistido, nenhum blob órfão. → Tarefa 9.
 2. **PDF acima do limite do provedor de LLM** (Anthropic: 23 MB de PDF, que viram 32 MB em base64, ou 600 páginas; Gemini: 50 MB ou 1.000 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
-3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nos oito primeiros dígitos) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
+3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nas doze primeiras posições) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
 4. **Vigência sem data base calculável** ("12 (doze) meses a contar da assinatura", sem data de assinatura no documento) → campo fica sem `data_alvo`, marcado para revisão; o sistema não inventa data nem gera alerta a partir de data imaginada. → Tarefas 5 e 8.
 5. **KEK ausente, vazia ou trocada** → falha explícita na subida ou na leitura, nunca gravação em claro silenciosa nem exceção genérica de biblioteca. → Tarefa 2.
 
@@ -439,9 +439,9 @@ git commit -m "feat: esquema de extracao de NDA e adapter Anthropic"
 - Consumes: `ParteExtraida` da Tarefa 5.
 - Produces:
   - `normalizar_documento(doc: str) -> str`; `cnpj_valido(cnpj: str) -> bool` (aceita numérico e alfanumérico); `cpf_valido(cpf: str) -> bool`
-  - `class ClienteCadastral(Protocol)`: `cnpj(cnpj: str) -> RespostaCnpj`, `cep(cep: str) -> RespostaCep`
-  - `BrasilApi(settings) -> ClienteCadastral`; `FakeCadastral` em `tests/fakes.py`
-  - `validar_parte(parte: ParteExtraida, cliente: ClienteCadastral) -> ResultadoValidacao`
+  - `class ClienteCadastral(Protocol)`: `cnpj(cnpj: str) -> RespostaCnpj`, `cep(cep: str) -> RespostaCep`; ambos levantam `CadastroIndisponivel`
+  - `BrasilApi() -> ClienteCadastral`; `FakeCadastral` em `tests/fakes.py`
+  - `validar_parte(parte: ParteExtraida, cliente: ClienteCadastral) -> ResultadoValidacao | None` (None: parte sem documento, D18)
   - `ResultadoValidacao`: `fonte` (`brasilapi` | `algoritmo_local`), `situacao` (`ativa` | `irregular` | `invalida` | `indeterminada`), `divergencias: list[str]` (`razao_social`, `cep`), `resultado_bruto: dict`, `data_consulta`
 
 - [ ] **Step 1: Escrever os testes que falham**
@@ -450,7 +450,7 @@ git commit -m "feat: esquema de extracao de NDA e adapter Anthropic"
 def test_cnpj_numerico_valido_e_invalido(): ...
 
 def test_cnpj_alfanumerico_e_aceito():
-    # Review Focus 3: formato vigente desde 2026, letras nos 8 primeiros
+    # Review Focus 3: formato vigente desde 2026, letras nas 12 primeiras posicoes
     assert cnpj_valido("12ABC34501DE35") is True
 
 def test_normaliza_pontuacao():
@@ -460,7 +460,7 @@ def test_cpf_com_digito_invalido(): assert cpf_valido("123.456.789-01") is False
 
 def test_cpf_so_tem_fonte_local(parte_pf):
     r = validar_parte(parte_pf, FakeCadastral())
-    assert r.fonte == "algoritmo_local" and r.situacao in {"ativa","invalida"}
+    assert r.fonte == "algoritmo_local" and r.situacao in {"indeterminada","invalida"}  # D24
     assert r.resultado_bruto.get("situacao_cadastral") is None
 
 def test_cnpj_baixado_fica_irregular(): ...
@@ -524,6 +524,14 @@ def test_dimensao_satura_em_100(): ...
 
 def test_dado_nao_confirmado_cobra_25():
     assert calcular(val_indeterminada, ...).risco_cadastral == 25
+
+def test_cpf_valido_nao_cobra_dado_nao_confirmado():
+    # D24: indeterminada com fonte algoritmo_local nao soma pontos nem cria a dimensao
+    ...
+
+def test_risco_detectado_nao_muda_o_score():
+    # texto livre do modelo varia entre execucoes; contratos iguais tem de ter nota igual
+    ...
 
 def test_renormalizacao_dos_pesos():
     # cadastral 30, contratual 60 -> 0.333*30 + 0.667*60 = 50.0

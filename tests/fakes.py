@@ -1,6 +1,7 @@
 """Implementações em memória dos Protocols, para testar sem rede."""
 
 from capivara.adapters.blob import BlobNaoEncontrado
+from capivara.adapters.brasilapi import CadastroIndisponivel, RespostaCep, RespostaCnpj
 from capivara.adapters.extrator import ResultadoExtracao
 
 
@@ -37,3 +38,25 @@ class ExtratorFake:
     def extrair(self, pdf: bytes) -> ResultadoExtracao:
         self.chamadas += 1
         return self._resultado
+
+
+class FakeCadastral:
+    """Devolve as respostas dadas e anota o que foi consultado. `None` simula falha."""
+
+    def __init__(self, cnpj: RespostaCnpj | None = None, cep: RespostaCep | None = None) -> None:
+        self._cnpj, self._cep = cnpj, cep
+        self.consultas: list[str] = []
+
+    def cnpj(self, cnpj: str) -> RespostaCnpj:
+        self.consultas.append(cnpj)
+        return self._ou_falha(self._cnpj)
+
+    def cep(self, cep: str) -> RespostaCep:
+        self.consultas.append(cep)
+        return self._ou_falha(self._cep)
+
+    @staticmethod
+    def _ou_falha(resposta):
+        if resposta is None:
+            raise CadastroIndisponivel("sem resposta no teste")
+        return resposta

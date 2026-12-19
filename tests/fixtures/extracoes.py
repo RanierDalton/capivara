@@ -18,11 +18,11 @@ def nda_completo() -> dict[str, Any]:
     return {
         "partes": [
             {"tipo_pessoa": "PJ", "nome_razao_social": "ACME TECNOLOGIA LTDA",
-             "documento": "11222333000181", "papel_contrato": "reveladora", "cep": "01310100",
+             "documento": "99888777000100", "papel_contrato": "reveladora", "cep": "01310100",
              "trecho_fonte": "ACME TECNOLOGIA LTDA, pessoa jurídica de direito privado",
              "pagina": 1},
             {"tipo_pessoa": "PJ", "nome_razao_social": "BETA SERVIÇOS S.A.",
-             "documento": "12345678000195", "papel_contrato": "receptora", "cep": None,
+             "documento": "99777555000101", "papel_contrato": "receptora", "cep": None,
              "trecho_fonte": "BETA SERVIÇOS S.A., pessoa jurídica de direito privado",
              "pagina": 1},
         ],

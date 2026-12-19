@@ -442,6 +442,22 @@ cuja camada gratuita dispensa comprar crédito para desenvolver.
 5. **Falha do provedor vira `ProvedorIndisponivel`**, com motivo legível (chave,
    crédito, limite de uso, rede) e sem a mensagem original da API.
 
+**D24 — Correções da Tarefa 6 (2026-12-18).** Achados ao consultar a BrasilAPI real:
+
+1. **Dados de sócios são descartados na entrada.** A resposta de CNPJ traz nome, faixa
+   etária e CPF parcial de cada sócio, mais e-mail e telefone. `resultado_bruto`, que
+   fica em claro, guarda só situação, razão social, CEP, município e UF. O CPF que a
+   Receita põe no fim do nome de empresário individual é retirado, e não entra na
+   comparação.
+2. **404 é `indeterminada`.** Para CEP, a API responde 404 também quando os serviços de
+   origem falham; para CNPJ, a base é uma cópia que pode não ter empresa recente.
+3. **CPF com dígito válido é `indeterminada` com fonte `algoritmo_local`**, nunca
+   `ativa`, que sugeriria confirmação oficial (D3). No score, os +25 de dado não
+   confirmado valem só para a fonte `brasilapi`; CPF válido não soma pontos nem conta
+   como dimensão cadastral presente (D18).
+4. **A consulta de CEP só ocorre na divergência**, para mostrar ao revisor a cidade do
+   CEP do contrato. A divergência vem do endereço que acompanha o CNPJ.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
