@@ -30,7 +30,7 @@
 Classes de entrada que o spec implica e nenhuma tarefa exercita por si. Cada linha ganhou teste na tarefa indicada.
 
 1. **Arquivo que não é PDF** (`.exe` renomeado, PDF truncado) → `400` com motivo, nada persistido, nenhum blob órfão. → Tarefa 9.
-2. **PDF acima do limite da API Anthropic** (23 MB de PDF, que viram 32 MB em base64, ou 600 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
+2. **PDF acima do limite do provedor de LLM** (Anthropic: 23 MB de PDF, que viram 32 MB em base64, ou 600 páginas; Gemini: 50 MB ou 1.000 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
 3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nos oito primeiros dígitos) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
 4. **Vigência sem data base calculável** ("12 (doze) meses a contar da assinatura", sem data de assinatura no documento) → campo fica sem `data_alvo`, marcado para revisão; o sistema não inventa data nem gera alerta a partir de data imaginada. → Tarefas 5 e 8.
 5. **KEK ausente, vazia ou trocada** → falha explícita na subida ou na leitura, nunca gravação em claro silenciosa nem exceção genérica de biblioteca. → Tarefa 2.
@@ -106,7 +106,9 @@ O projeto é de estudo. As notas em `docs/knowledge/` são o material de consult
 | `src/capivara/crypto/envelope.py` | DEK, wrap/unwrap, cifra/decifra de bytes e texto |
 | `src/capivara/crypto/pii.py` | máscara de CPF, `cpf_hash`, `parte_ref`, máscara em texto livre |
 | `src/capivara/adapters/blob.py` | Protocol `BlobStore`, `S3BlobStore` (MinIO) |
-| `src/capivara/adapters/extrator.py` | Protocol `Extrator`, `ExtratorAnthropic` |
+| `src/capivara/adapters/extrator.py` | Protocol `Extrator`, `ExtratorLlm`, `criar_provedor` |
+| `src/capivara/adapters/llm_anthropic.py`, `adapters/llm_gemini.py` | estratégias de `LlmProvider` (D23) |
+| `src/capivara/llm/provedor.py` | Protocol `LlmProvider`, `RespostaLlm`, `Limites`, erros de extração |
 | `src/capivara/adapters/brasilapi.py` | consulta CNPJ e CEP |
 | `src/capivara/llm/esquema.py` | `ExtracaoNDA` e submodelos Pydantic |
 | `src/capivara/servicos/texto.py` | camada de texto do PDF, normalização |
@@ -379,8 +381,8 @@ git commit -m "feat: camada de texto, normalizacao e verificacao de ancoragem"
   - `ClausulaAvaliada`: `clausula_tipo` (as 9 de D7), `presente: Literal["presente","ausente","ambigua"]`, `risco_detectado: str | None`, `trecho_fonte`, `pagina`
   - `class Extrator(Protocol)`: `extrair(pdf: bytes) -> ResultadoExtracao`
   - `ResultadoExtracao`: `extracao: ExtracaoNDA`, `tokens_entrada: int`, `tokens_saida: int`, `custo_usd: Decimal`, `payload_bruto: str`
-  - `ExtratorAnthropic(settings) -> Extrator`; `ExtratorFake(resultado) -> Extrator` em `tests/fakes.py`
-  - `PdfGrandeDemais(Exception)` com os limites 23 MB / 600 páginas (`verificar_limites`, reutilizável na entrada da API)
+  - `criar_provedor(settings) -> LlmProvider` e `ExtratorLlm(provedor) -> Extrator` (D23); `ExtratorFake(resultado) -> Extrator` em `tests/fakes.py`
+  - `PdfGrandeDemais(Exception)`; `verificar_limites(pdf, provedor.limites)`, reutilizável na entrada da API
   - `conferir_valor(campo, valor, trecho) -> Literal["confere","diverge","nao_verificavel"]` em `servicos/conferencia.py` (D22)
 
 - [ ] **Step 1: Escrever os testes que falham**
@@ -403,7 +405,7 @@ def test_extrator_anthropic_monta_a_chamada_certa(anthropic_mockado):
     ...
 
 def test_extrator_recusa_pdf_acima_dos_limites():
-    with pytest.raises(PdfGrandeDemais): ExtratorAnthropic(s).extrair(pdf_de_700_paginas())
+    with pytest.raises(PdfGrandeDemais): ExtratorLlm(criar_provedor(s)).extrair(pdf_de_700_paginas())
 
 def test_custo_e_calculado_dos_tokens_reportados():
     # 12_000 entrada / 2_000 saida a 4/20 USD por MTok -> 0.088
@@ -414,7 +416,7 @@ def test_custo_e_calculado_dos_tokens_reportados():
 
 - [ ] **Step 3: Implementar esquema, prompt e adapter**
 
-`ExtratorAnthropic.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada; manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.beta.messages.create(output_config com o schema de ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
+`ExtratorLlm.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada. O `AnthropicProvider` manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.beta.messages.create(output_config com o schema de ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -802,7 +804,7 @@ git commit -m "feat: expurgo por destruicao de chave e prova de privacidade em r
 - Test: `tests/test_live.py`
 
 **Interfaces:**
-- Consumes: `ExtratorAnthropic` (Tarefa 5), geradores de NDA (Tarefa 4).
+- Consumes: `ExtratorLlm` e `criar_provedor` (Tarefa 5, D23), geradores de NDA (Tarefa 4).
 - Produces: `tests/gravar_fixtures.py` como script (`uv run python -m tests.gravar_fixtures`), que roda o extrator real contra os NDAs sintéticos e grava os payloads em `tests/fixtures/`; marcador `live` registrado em `pyproject.toml`.
 
 - [ ] **Step 1: Escrever o teste ao vivo**
@@ -811,7 +813,7 @@ git commit -m "feat: expurgo por destruicao de chave e prova de privacidade em r
 @pytest.mark.live
 @pytest.mark.parametrize("gerador", [nda_completo, nda_sem_multa, nda_ambiguo])
 def test_extracao_real_valida_e_ancorada(gerador):
-    r = ExtratorAnthropic(settings).extrair(gerador())
+    r = ExtratorLlm(criar_provedor(settings)).extrair(gerador())
     assert len(r.extracao.clausulas) == 9
     gabarito = extrair_texto(gerador())
     ancorados = [c for c in r.extracao.campos

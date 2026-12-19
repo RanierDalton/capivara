@@ -34,6 +34,12 @@ class BlobStore(Protocol):
 - **O store não conhece a chave de criptografia.** Ele recebe bytes já cifrados, então um defeito nele não expõe conteúdo.
 - **Teste de contrato.** Os testes de comportamento em `tests/test_blob.py` rodam duas vezes, contra o fake e contra o MinIO. É o que autoriza o resto da suíte a confiar no fake.
 
+**O mesmo padrão escolhe o LLM.** `LlmProvider` (`src/capivara/llm/provedor.py:57`) tem duas implementações, Anthropic e Gemini, e `criar_provedor` (`src/capivara/adapters/extrator.py:39`) escolhe uma pela variável `LLM_PROVIDER`. Trocar de algoritmo atrás de uma interface, por configuração, é o padrão **Strategy**.
+
+- **O que varia fica na estratégia:** formato da chamada, limites de PDF, preços, como a recusa aparece.
+- **O que não varia fica fora dela:** prompt, esquema e validação estão em `ExtratorLlm` (`src/capivara/adapters/extrator.py:50`). Copiados em cada provedor, eles divergiriam com o tempo.
+- **Duas portas, dois níveis.** O pipeline conhece `Extrator`, que devolve um NDA. Só o extrator conhece `LlmProvider`, que devolve texto.
+
 ## Alternativas e por que não
 
 - **PDF no banco (`bytea`):** daria transação única entre arquivo e registro, uma vantagem real. Em troca, cada backup carregaria todos os PDFs.
@@ -49,7 +55,13 @@ class BlobStore(Protocol):
 
 **Como garantir que o fake não mente?** Rodando os mesmos testes contra ele e contra o serviço real.
 
+**Qual a diferença entre Strategy e Adapter?** A intenção. Adapter faz uma interface alheia caber na sua. Strategy permite escolher entre comportamentos equivalentes. `GeminiProvider` é os dois: adapta o SDK do Google e é uma das opções.
+
+**Se um provedor cair, por que não usar o outro automaticamente?** Porque o contrato iria para uma segunda empresa sem ninguém decidir. Trocar de provedor aqui também é uma decisão de privacidade.
+
 ## Armadilhas do dia a dia
+
+- Trocar de LLM por configuração não garante a mesma qualidade. A interface é igual; as respostas, não. Cada modelo precisa passar pela mesma avaliação.
 
 - Banco e bucket não compartilham transação. Se o processo cai entre gravar um e outro, sobra um arquivo órfão ou um registro sem arquivo. A ordem das operações na Tarefa 9 importa.
 - Em um bucket S3 com versionamento, `delete` apenas esconde o objeto, e a versão antiga permanece. Para expurgo de verdade, é preciso apagar as versões. Aqui o conteúdo é cifrado, e destruir a chave cobre esse caso.

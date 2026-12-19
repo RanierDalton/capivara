@@ -9,6 +9,7 @@ dependencies = [
     "boto3",
     "cryptography",
     "fastapi",
+    "google-genai>=3.12.0",
     "httpx",
     "psycopg[binary]",
     "pydantic>=2",

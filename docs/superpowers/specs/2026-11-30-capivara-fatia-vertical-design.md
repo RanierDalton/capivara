@@ -121,7 +121,7 @@ POST /contratos (multipart: arquivo PDF, tipo=NDA)
 
 BackgroundTask: pipeline
    1. extrair camada de texto (pypdf)           -> texto_gabarito
-   2. extração estruturada (Anthropic, messages.parse, PDF base64)
+   2. extração estruturada (LlmProvider escolhido em D23, PDF inteiro)
                                                 -> ExtracaoNDA (Pydantic)
    3. verificar ancoragem de cada trecho_fonte contra texto_gabarito
                                                 -> ancorado | nao_ancorado
@@ -141,7 +141,7 @@ GET  /healthz
 ```
 
 Camadas: `api/` (rotas, schemas de request/response) → `services/` (pipeline,
-score, validação) → `adapters/` (Anthropic, BrasilAPI, storage) → `db/`
+score, validação) → `adapters/` (LLM, BrasilAPI, storage) → `db/`
 (modelos SQLAlchemy, migrações Alembic). Adapters atrás de Protocol, para que o
 teste injete fake sem monkeypatch.
 
@@ -154,7 +154,7 @@ teste injete fake sem monkeypatch.
 | Validação | Pydantic v2 | mesmos modelos servem de schema de saída estruturada |
 | ORM / migração | SQLAlchemy 2.0 + Alembic | |
 | Banco | Postgres 16 em `docker-compose` | Docker 29 presente; `jsonb` e `uuid` são usados de fato |
-| LLM | Anthropic SDK, `claude-opus-5-5` | `messages.parse()` com modelo Pydantic; `fallbacks: "default"` + beta `server-side-fallback-2026-07-01` para o caso de recusa |
+| LLM | Strategy `LlmProvider` (D23): Anthropic, `claude-opus-5-5` (padrão), ou Gemini, `gemini-helium` | JSON Schema gerado do modelo Pydantic; no Opus, `fallbacks: "default"` + beta `server-side-fallback-2026-07-01` para o caso de recusa |
 | PDF | `pypdf` para camada de texto | PDF vai inteiro ao modelo como `document` base64 |
 | Blob storage | MinIO em `docker-compose`, atrás de Protocol `BlobStore` | fala S3; troca por S3/Azure sem tocar no pipeline (D16) |
 | Criptografia | `cryptography` (AES-256-GCM), envelope com DEK por contrato | KEK via Protocol `KeyProvider`; em dev, variável de ambiente (D15) |
@@ -424,6 +424,23 @@ design antes de implementar:
    do contrato na mensagem. O esquema Pydantic é o mesmo.
 5. **Custo soma todas as tentativas.** Com fallback, cada uma é cobrada no preço do
    modelo que a executou.
+
+**D23 — Provedor de LLM trocável (2026-12-18).** Pedido do usuário: usar o Gemini,
+cuja camada gratuita dispensa comprar crédito para desenvolver.
+
+1. **Strategy `LlmProvider`**, escolhida por `LLM_PROVIDER`; `LLM_MODELO` troca o
+   modelo. Prompt, esquema, validação e checagem de limites são comuns. O provedor
+   só traduz a própria API e declara os seus limites de PDF.
+2. **Não há troca automática entre provedores.** Um contrato iria, sem ninguém
+   decidir, para uma segunda empresa. O `fallbacks` da Anthropic fica dentro dela.
+3. **A camada gratuita do Gemini só recebe NDA fictício.** Nela, o Google pode usar
+   o conteúdo para melhorar produtos, com revisão humana, e os termos pedem para não
+   enviar dado pessoal ou confidencial. A API não informa a camada da chave, então
+   isso é regra de operação, e não trava no código.
+4. **Custo é sempre a preço de tabela**, mesmo na camada gratuita, para a guarda de
+   custo e a comparação entre modelos continuarem valendo.
+5. **Falha do provedor vira `ProvedorIndisponivel`**, com motivo legível (chave,
+   crédito, limite de uso, rede) e sem a mensagem original da API.
 
 ## 10. Modelo de dados da fatia
 

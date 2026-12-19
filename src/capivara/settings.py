@@ -1,6 +1,7 @@
 """Configuração da aplicação, lida do ambiente ou de um `.env` na raiz."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -24,6 +25,10 @@ class Settings(BaseSettings):
     capivara_kek: SecretStr | None = None
     cpf_pepper: SecretStr | None = None
     anthropic_api_key: SecretStr | None = None
+    gemini_api_key: SecretStr | None = None
+
+    llm_provider: Literal["anthropic", "gemini"] = "anthropic"
+    llm_modelo: str | None = None  # vazio usa o padrão do provedor
 
     score_config_path: str = "config/score_nda.yaml"
 

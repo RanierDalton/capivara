@@ -21,13 +21,15 @@ Um **eval** é um conjunto de entradas com critério de acerto, e seu resultado 
 
 ## Como foi aplicado aqui
 
-**O corte fica abaixo do SDK.** `ApiSimulada` (`tests/test_extrator.py:24`) substitui o transporte HTTP, e não o cliente da Anthropic. O SDK roda de verdade, e o teste examina o corpo que iria pela rede. Se um parâmetro mudar de nome numa atualização, o teste percebe.
+**O corte fica abaixo do SDK.** `ApiSimulada` (`tests/apis_simuladas.py:20`) substitui o transporte HTTP, e não o cliente do provedor. O SDK roda de verdade, e o teste examina o corpo que iria pela rede. Se um parâmetro mudar de nome numa atualização, o teste percebe.
+
+**Um contrato, dois provedores.** Os testes comuns rodam contra a Anthropic e o Gemini simulados. Se um deles tratar recusa ou falta de rede de outro jeito, o teste aponta qual.
 
 **Os caminhos ruins são testados de propósito.** Recusa, resposta cortada e saída fora do esquema são difíceis de provocar com o modelo real e simples de simular.
 
 **Ausência de vazamento também é teste.** `test_erro_de_esquema_nao_vaza_conteudo_do_contrato` confirma que a mensagem de erro cita o campo, e não o valor.
 
-**Limites da API verificados sem chamá-la.** `test_schema_enviado_respeita_os_limites_da_api` conta as uniões do esquema, porque ultrapassar 16 só apareceria como erro 400 em execução.
+**Limites da API verificados sem chamá-la.** `test_anthropic_schema_respeita_os_limites_da_api` conta as uniões do esquema, porque ultrapassar 16 só apareceria como erro 400 em execução.
 
 **A fixture atual foi escrita à mão.** `tests/fixtures/extracoes.py` descreve o que se espera do modelo, não o que ele de fato devolve. Ela prova que o código funciona com uma resposta ideal. A Tarefa 12 vai gravar respostas reais, e as diferenças serão achados.
 
