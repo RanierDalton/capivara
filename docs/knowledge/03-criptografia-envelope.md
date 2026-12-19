@@ -39,6 +39,8 @@ Por isso cifrar o mesmo texto duas vezes dá resultados diferentes, o que `test_
 - **Chave de 16 bytes é recusada.** O AES aceitaria em silêncio e o sistema rodaria com AES-128.
 - **KEK verificada ao construir o provedor** (`src/capivara/crypto/keys.py:37`). Ausente, vazia ou com tamanho errado, falha antes de gravar qualquer coisa.
 
+**O expurgo, na ordem certa** (`src/capivara/servicos/expurgo.py:30`). Primeiro o banco: a DEK some, e o conteúdo cifrado deixa de abrir. Depois o arquivo no bucket. Se o storage falhar nesse momento, o que sobra lá já é ruído, e repetir o pedido termina o trabalho. Na ordem inversa, uma falha no banco deixaria o contrato legível e sem o arquivo.
+
 ## Alternativas e por que não
 
 - **Só a criptografia do provedor (disco ou bucket):** protege contra roubo do disco. Quem tem credencial de leitura do banco continua vendo tudo em claro.
@@ -58,6 +60,7 @@ Por isso cifrar o mesmo texto duas vezes dá resultados diferentes, o que `test_
 ## Armadilhas do dia a dia
 
 - Destruir a DEK no banco não a destrói nos backups. Uma cópia antiga do banco junto com a KEK ainda lê o contrato até o backup expirar.
+- O próprio Postgres guarda a versão antiga da linha por um tempo, no arquivo da tabela até o `VACUUM` e no log de transações (WAL). Quem tem o disco e a KEK poderia recuperá-la. Trocar a KEK periodicamente e descartar a anterior fecha essa janela.
 - Perder a KEK equivale a perder todos os contratos. Ela precisa de cópia guardada longe do banco.
 - Conteúdo cifrado não é pesquisável. Um `WHERE valor = ...` deixa de existir, e isso precisa entrar na modelagem.
 - O tamanho do conteúdo continua visível, porque GCM não o altera.

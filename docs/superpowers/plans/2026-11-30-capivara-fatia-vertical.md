@@ -753,7 +753,7 @@ git commit -m "feat: revisao humana com correcao, auditoria e recalculo de score
 
 **Interfaces:**
 - Consumes: `BlobStore` (Tarefa 3), crypto (Tarefa 2), modelos (Tarefa 1).
-- Produces: `expurgar(contrato_id, sessao, blob_store) -> None`; rota `DELETE /contratos/{id}` → `204`.
+- Produces: `expurgar(contrato_id, deps) -> None`; rota `DELETE /contratos/{id}` → `204`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -791,7 +791,7 @@ def test_trecho_com_cpf_sai_mascarado_na_api(cliente): ...
 
 - [ ] **Step 3: Implementar `expurgo.py` e a rota `DELETE`**
 
-`expurgar` apaga o objeto, zera `dek_embrulhada`, trata `cpf_mascarado`, `cpf_hash` e `parte_ref` (em claro, logo não cobertos pela destruição da DEK; a decidir: zerar ou manter `parte_ref` para histórico), grava `status = expurgado` e mantém as linhas (agora ilegíveis) para trilha. A máscara de CPF na saída é aplicada na camada de resposta, em `api/esquemas.py`, não no banco.
+`expurgar` zera `dek_embrulhada`, limpa tudo que está em claro sobre as partes (nome, CNPJ, `cpf_mascarado`, `cpf_hash`, `parte_ref`, papel, resposta da BrasilAPI), apaga os alertas, grava `status = expurgado` e só então apaga o objeto (D30). As linhas cifradas ficam, ilegíveis, para a trilha. A máscara de CPF na saída é aplicada em `api/esquemas.py`, não no banco.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 

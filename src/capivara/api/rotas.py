@@ -19,6 +19,7 @@ from capivara.db.models import (
 )
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.llm.provedor import PdfGrandeDemais
+from capivara.servicos.expurgo import ArquivoNaoApagado, expurgar
 from capivara.servicos.pipeline import Deps, processar, receber
 from capivara.servicos.revisao import (
     ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta,
@@ -77,6 +78,10 @@ def consultar_contrato(contrato_id: UUID, deps: DepsDaApp) -> ContratoSaida:
     with deps.abrir_sessao() as s:
         c = _buscar(s, contrato_id)
 
+        if c.status == "expurgado":
+            # Sem a chave, cada item sairia com valor nulo, que aqui quer dizer "não consta".
+            return montar_contrato(c, [], [], [], _score_atual(s, contrato_id), [], dek=None)
+
         def do_contrato(modelo, *ordem):
             return list(s.scalars(
                 sa.select(modelo).where(modelo.contrato_id == contrato_id).order_by(*ordem)
@@ -88,7 +93,7 @@ def consultar_contrato(contrato_id: UUID, deps: DepsDaApp) -> ContratoSaida:
             clausulas=do_contrato(AnaliseClausula, AnaliseClausula.clausula_tipo),
             score=_score_atual(s, contrato_id),
             alertas=do_contrato(Alerta, Alerta.data_alvo),
-            dek=desembrulhar(c.dek_embrulhada, deps.chaves) if c.dek_embrulhada else None,
+            dek=desembrulhar(c.dek_embrulhada, deps.chaves),
         )
 
 
@@ -118,6 +123,17 @@ def revisar_contrato(contrato_id: UUID, entrada: RevisaoEntrada, deps: DepsDaApp
                    "pendentes": [asdict(p) | {"objeto_id": str(p.objeto_id)} for p in erro.pendentes]}
         raise HTTPException(422, detalhe) from None
     return consultar_contrato(contrato_id, deps)
+
+
+@rotas.delete("/contratos/{contrato_id}", status_code=204)
+def expurgar_contrato(contrato_id: UUID, deps: DepsDaApp) -> None:
+    """Torna o contrato ilegível de forma definitiva. Não há como desfazer."""
+    try:
+        expurgar(contrato_id, deps)
+    except ContratoInexistente:
+        raise HTTPException(404, "contrato não encontrado") from None
+    except ArquivoNaoApagado as erro:
+        raise HTTPException(503, str(erro)) from None
 
 
 @rotas.get("/healthz")

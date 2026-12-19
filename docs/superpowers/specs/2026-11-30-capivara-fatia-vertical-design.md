@@ -527,6 +527,20 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
    mascarado. `validacoes_cadastrais` ganha `criado_em`, e vale a linha mais recente.
 9. **Limitação conhecida:** só o documento da parte pode ser corrigido; nome e papel, não.
 
+**D30 — Decisões da Tarefa 11 (2026-12-19).**
+
+1. **O expurgo limpa tudo que está em claro sobre as partes:** nome, CNPJ, `cpf_mascarado`,
+   `cpf_hash`, `parte_ref`, papel e a resposta da BrasilAPI. O pseudônimo também sai, porque
+   com o pepper ele ainda aponta para a pessoa. Os alertas são apagados.
+2. **Ficam** as linhas cifradas, sem chave, a trilha de revisão e os scores.
+3. **Banco primeiro, arquivo depois.** Falha no storage responde 503, com a chave já
+   destruída, e repetir o pedido apaga o arquivo. O expurgo é idempotente.
+4. **Expurgar vale em qualquer estado**, e uma análise em andamento não grava mais nada.
+5. **A consulta de um contrato expurgado devolve listas vazias** e o último score.
+6. **Limitações conhecidas:** cópias antigas da DEK sobrevivem em backup, no WAL e em linhas
+   mortas do Postgres até o `VACUUM`, e só servem junto com a KEK; `retencao_ate` não dispara
+   nada; o que foi enviado ao provedor de LLM segue a retenção dele.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
