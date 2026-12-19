@@ -2,7 +2,7 @@
 
 Data: 2026-11-30
 Fonte de requisitos: Notion, "🦫 Capivara — Agente de Análise de Documentos e Contratos (RH/Jurídico)"
-Status: aguardando aprovação
+Status: implementado em 2026-12-19. Aprovado em 2026-12-18, com as correções de D21
 
 ---
 
@@ -73,7 +73,7 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 | Credencial Anthropic a configurar | `ANTHROPIC_API_KEY` vazia, `ant` ausente, sem profile em `~/.config/anthropic`; o usuário vai configurar | A chave entra antes da etapa de prompt; fixtures são **gravadas de corrida real** (ver D17) |
 | BrasilAPI sem SLA, mantida pela comunidade | página do Notion | Timeout curto, cache local por CNPJ/CEP, falha de rede vira dimensão cadastral "indeterminada", nunca score otimista |
 | **BrasilAPI não tem endpoint de CPF** | verificação do catálogo da API | Ver §9, decisão D3 — a página do Notion afirma validação de CPF via BrasilAPI; isso não existe |
-| Conta GitHub do projeto: `RanierDalton` | usuário | Token ativo no `gh` não tem escopo `workflow`; CI via Actions precisa de escopo adicional ou push manual do arquivo |
+| Conta GitHub do projeto: `RanierDalton` | usuário | Token ativo no `gh` já tem escopo `workflow` (verificado em 2026-12-18); CI via Actions não tem impedimento |
 
 ## 6. Abordagens consideradas
 
@@ -121,7 +121,7 @@ POST /contratos (multipart: arquivo PDF, tipo=NDA)
 
 BackgroundTask: pipeline
    1. extrair camada de texto (pypdf)           -> texto_gabarito
-   2. extração estruturada (Anthropic, messages.parse, PDF base64)
+   2. extração estruturada (LlmProvider escolhido em D23, PDF inteiro)
                                                 -> ExtracaoNDA (Pydantic)
    3. verificar ancoragem de cada trecho_fonte contra texto_gabarito
                                                 -> ancorado | nao_ancorado
@@ -141,7 +141,7 @@ GET  /healthz
 ```
 
 Camadas: `api/` (rotas, schemas de request/response) → `services/` (pipeline,
-score, validação) → `adapters/` (Anthropic, BrasilAPI, storage) → `db/`
+score, validação) → `adapters/` (LLM, BrasilAPI, storage) → `db/`
 (modelos SQLAlchemy, migrações Alembic). Adapters atrás de Protocol, para que o
 teste injete fake sem monkeypatch.
 
@@ -154,7 +154,7 @@ teste injete fake sem monkeypatch.
 | Validação | Pydantic v2 | mesmos modelos servem de schema de saída estruturada |
 | ORM / migração | SQLAlchemy 2.0 + Alembic | |
 | Banco | Postgres 16 em `docker-compose` | Docker 29 presente; `jsonb` e `uuid` são usados de fato |
-| LLM | Anthropic SDK, `claude-opus-5-5` | `messages.parse()` com modelo Pydantic; `fallbacks: "default"` + beta `server-side-fallback-2026-07-01` para o caso de recusa |
+| LLM | Strategy `LlmProvider` (D23): Anthropic, `claude-opus-5-5` (padrão), ou Gemini, `gemini-helium` | JSON Schema gerado do modelo Pydantic; no Opus, `fallbacks: "default"` + beta `server-side-fallback-2026-07-01` para o caso de recusa |
 | PDF | `pypdf` para camada de texto | PDF vai inteiro ao modelo como `document` base64 |
 | Blob storage | MinIO em `docker-compose`, atrás de Protocol `BlobStore` | fala S3; troca por S3/Azure sem tocar no pipeline (D16) |
 | Criptografia | `cryptography` (AES-256-GCM), envelope com DEK por contrato | KEK via Protocol `KeyProvider`; em dev, variável de ambiente (D15) |
@@ -213,7 +213,7 @@ contratos. O CNPJ, por ser dado público de pessoa jurídica, fica em claro.
 
 **D5 — Trecho não ancorado.** Campo cujo `trecho_fonte` não é encontrado na
 camada de texto (comparação normalizada: minúsculas, espaços colapsados,
-acentos preservados) não é descartado nem aceito: vai para o banco com
+acentos removidos) não é descartado nem aceito: vai para o banco com
 `ancoragem: "nao_ancorado"`, entra na lista de revisão obrigatória, e o contrato
 termina em `status = aguardando_revisao`. PDF sem camada de texto (escaneado)
 sai como `erro` com motivo explícito — OCR é fase seguinte.
@@ -224,7 +224,7 @@ esses três campos nascem `revisado_por_humano = false`, e o contrato só chega 
 `concluido` depois de `POST /contratos/{id}/revisao`.
 
 **D7 — Checklist de NDA.** Cláusulas verificadas: definição de informação
-confidencial, exceções à confidencialidade, prazo de vigência, prazo de sigilo
+confidencial, exceções à confidencialidade, prazo de vigência, rescisão, prazo de sigilo
 pós-término, obrigação de devolução/destruição, penalidade por descumprimento,
 foro/lei aplicável, cessão e sucessão. Cada uma: presente/ausente/ambígua, com
 trecho. O checklist e as penalidades vivem em `config/score_nda.yaml`,
@@ -331,6 +331,8 @@ repouso em lugar nenhum:
 - **Cifrado em repouso:** o PDF original, a `texto_gabarito`, os
   `trecho_fonte`, os valores extraídos e corrigidos, e o payload bruto de
   resposta do LLM.
+- **Nome de pessoa física é cifrado** (`partes.nome_cifrado`); a coluna em claro
+  `nome_razao_social` só aceita pessoa jurídica, por `CHECK` no banco.
 - **Em claro:** CNPJ e razão social (dado público de pessoa jurídica), datas,
   score, breakdown e nomes de cláusula — é o que o breakdown precisa expor para
   ser auditável.
@@ -386,6 +388,170 @@ chamada, num só modelo `ExtracaoNDA` — a rejeição de "segunda chamada" em �
 era sobre verificação, mas vale aqui pelo mesmo motivo de custo e latência. A
 estimativa de custo de §8 pressupõe isso.
 
+**D21 — Correções da aprovação (2026-12-18).** Lacunas achadas ao reler o
+design antes de implementar:
+
+1. `contratos` ganha `texto_gabarito` e `payload_llm`, cifrados: D15 mandava
+   cifrá-los, mas nenhuma tabela os guardava. Ganha também `erro_motivo`, em
+   claro, que nunca deve conter conteúdo do documento.
+2. Nome de pessoa física vai cifrado em `partes.nome_cifrado` (D15).
+3. `partes` e `analises_clausulas` ganham `trecho_fonte`, `pagina` e
+   `ancoragem`: o objetivo 2 exige trecho verificável em toda informação
+   extraída, não só nos campos.
+4. `analises_clausulas` ganha `presente_corrigido` e `revisado_em`: D14 proíbe
+   sobrescrever a saída do modelo, e isso vale para cláusula também.
+   `risco_detectado` é texto livre do modelo sobre o contrato, logo é cifrado.
+5. O expurgo é provado pela impossibilidade de recuperar a DEK a partir do
+   banco e da KEK. Quem tivesse guardado a DEK em claro ainda decifraria;
+   por isso ela nunca é persistida nem registrada em log.
+6. O MinIO saiu do Docker Hub e o quay.io passou a exigir login. O compose usa a
+   imagem mantida pela Chainguard, fixada por digest.
+
+**D22 — Correções da Tarefa 5 (2026-12-18).**
+
+1. **Conferência de valor.** A ancoragem prova que o trecho existe, não que o valor
+   foi lido corretamente dele. Datas, prazos e multa são conferidos por código contra
+   o próprio trecho; o resultado fica em `campos_extraidos.conferencia`
+   (`confere`, `diverge`, `nao_verificavel`), e `diverge` obriga revisão como
+   `nao_ancorado`.
+2. **`renovacao_automatica` vira campo extraído.** D6 a trata como crítica e D19
+   depende dela, mas ela não estava na lista de campos. Sem renovação automática
+   não há alerta de `janela_denuncia`.
+3. **Limite do PDF é 23 MB, não 32 MB.** Os 32 MB da API valem para a requisição,
+   e o PDF viaja em base64, um terço maior.
+4. **`messages.create` no lugar de `messages.parse`.** O `parse` valida o JSON antes
+   de expor o `stop_reason`: recusa ou corte virariam erro de validação, com trechos
+   do contrato na mensagem. O esquema Pydantic é o mesmo.
+5. **Custo soma todas as tentativas.** Com fallback, cada uma é cobrada no preço do
+   modelo que a executou.
+
+**D23 — Provedor de LLM trocável (2026-12-18).** Pedido do usuário: usar o Gemini,
+cuja camada gratuita dispensa comprar crédito para desenvolver.
+
+1. **Strategy `LlmProvider`**, escolhida por `LLM_PROVIDER`; `LLM_MODELO` troca o
+   modelo. Prompt, esquema, validação e checagem de limites são comuns. O provedor
+   só traduz a própria API e declara os seus limites de PDF.
+2. **Não há troca automática entre provedores.** Um contrato iria, sem ninguém
+   decidir, para uma segunda empresa. O `fallbacks` da Anthropic fica dentro dela.
+3. **A camada gratuita do Gemini só recebe NDA fictício.** Nela, o Google pode usar
+   o conteúdo para melhorar produtos, com revisão humana, e os termos pedem para não
+   enviar dado pessoal ou confidencial. A API não informa a camada da chave, então
+   isso é regra de operação, e não trava no código.
+4. **Custo é sempre a preço de tabela**, mesmo na camada gratuita, para a guarda de
+   custo e a comparação entre modelos continuarem valendo.
+5. **Falha do provedor vira `ProvedorIndisponivel`**, com motivo legível (chave,
+   crédito, limite de uso, rede) e sem a mensagem original da API.
+
+**D24 — Correções da Tarefa 6 (2026-12-18).** Achados ao consultar a BrasilAPI real:
+
+1. **Dados de sócios são descartados na entrada.** A resposta de CNPJ traz nome, faixa
+   etária e CPF parcial de cada sócio, mais e-mail e telefone. `resultado_bruto`, que
+   fica em claro, guarda só situação, razão social, CEP, município e UF. O CPF que a
+   Receita põe no fim do nome de empresário individual é retirado, e não entra na
+   comparação.
+2. **404 é `indeterminada`.** Para CEP, a API responde 404 também quando os serviços de
+   origem falham; para CNPJ, a base é uma cópia que pode não ter empresa recente.
+3. **CPF com dígito válido é `indeterminada` com fonte `algoritmo_local`**, nunca
+   `ativa`, que sugeriria confirmação oficial (D3). No score, os +25 de dado não
+   confirmado valem só para a fonte `brasilapi`; CPF válido não soma pontos nem conta
+   como dimensão cadastral presente (D18).
+4. **A consulta de CEP só ocorre na divergência**, para mostrar ao revisor a cidade do
+   CEP do contrato. A divergência vem do endereço que acompanha o CNPJ.
+
+**D25 — Correções da Tarefa 7 (2026-12-18).**
+
+1. **Várias partes: vale a pior.** D11 não dizia como juntar. Somar faria o número de
+   partes virar risco. `scores_risco.parte_id` guarda a parte que determinou o valor.
+2. **Só "multa sem teto" é cobrada.** NDA não tem valor de contrato com que comparar, então
+   "desproporcional" não é calculável na Fase 0 e fica para o revisor.
+3. **Tetos aparecem no breakdown** como linha negativa: a soma das linhas é o risco.
+4. **`risco_detectado` não entra no score.** Com o modelo real, o texto variou entre
+   contratos com a mesma cláusula.
+5. **O composto é arredondado a duas casas antes da faixa**, e o hash ignora CRLF.
+6. **Limitação conhecida: a média dilui fator grave.** CNPJ baixado com cláusulas
+   perfeitas dá 33,3, médio; todas as cláusulas ausentes com CNPJ ativo dá 66,7, alto.
+   Só chega a crítico quem vai mal nas duas dimensões. D26 trata o primeiro caso.
+
+**D26 — Faixa mínima para fator grave (2026-12-18).** Decisão do usuário. CNPJ irregular ou
+documento inválido, em qualquer parte, leva a faixa a pelo menos `alto`. A nota não muda,
+e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
+
+**D27 — Correções da Tarefa 8 (2026-12-18).**
+
+1. **`data_alvo` é quando avisar; `data_limite`, o que vence.** Com uma data só, o alerta
+   de denúncia cairia no último dia do prazo. Ele passa a sair 30 dias antes.
+2. **Contrato enviado em cima da hora alerta no mesmo dia**, se todos os gatilhos já
+   passaram e o prazo ainda não.
+3. **`origem_prazo_aviso` ganha coluna**: D19 mandava registrar, e a tabela não tinha onde.
+4. **Fim calculado é a véspera** do mesmo dia, N meses depois. Para dia inexistente, conta
+   do dia 1º seguinte (Código Civil, art. 132, §3º).
+5. **Limitação conhecida:** vigência já vencida com renovação automática não gera alerta,
+   porque o fim do novo período não é extraído.
+
+**D28 — Decisões da Tarefa 9 (2026-12-18).**
+
+1. **O upload não passa pelo disco.** O Starlette grava em claro, em arquivo temporário, o
+   que passa de 1 MB, e isso contrariava D15. O PDF fica na memória, e a requisição acima
+   do limite é recusada antes de ser lida (413; sem `Content-Length`, 411).
+2. **Análise interrompida vira `erro`** quando a API sobe. Não recomeça sozinha, para não
+   pagar o modelo em laço. Supõe um único processo.
+3. **O tamanho do documento decide onde ele é gravado**, não o tipo que o modelo informou:
+   CPF numa parte marcada como PJ iria em claro. Nome só fica em claro com CNPJ válido.
+4. **Parte só fica `ancorado` se o documento dela também estiver no PDF.** Sem isso, um CNPJ
+   trocado pelo modelo validaria a empresa errada sem aviso.
+5. **`partes.ordem` ganha coluna:** o breakdown aponta para a parte pela posição.
+6. **Divergências cadastrais ficam em `resultado_bruto`**, para a revisão recalcular o score.
+7. **Só hosts locais são aceitos**, porque a API não tem login (§3).
+8. **Limitação conhecida:** o mesmo PDF enviado duas vezes gera dois contratos e duas
+   cobranças do modelo.
+
+**D29 — Decisões da Tarefa 10 (2026-12-18).**
+
+1. **Revisão obrigatória:** os seis campos de vigência, renovação e multa, incluídos
+   `renovacao_automatica` e `multa_tem_teto`, que o código não sabe conferir; e todo campo ou
+   cláusula `nao_ancorado` ou `diverge`. A API marca cada um com `pendencia`.
+2. **Tudo ou nada:** faltando um item obrigatório, nada é gravado (422 com a lista).
+3. **Confirmar também gera linha em `revisoes`**, com antes igual a depois: a trilha mostra
+   quem atestou, e não só quem mudou.
+4. **`valor_novo: null` é "não consta no contrato"**, e vira vazio cifrado em
+   `valor_corrigido`. Coluna nula continua sendo "nunca corrigido".
+5. **Contrato `concluido` aceita nova correção**, com outra linha de auditoria e outro score.
+6. **O recálculo usa a consulta cadastral já gravada**, sem ir à BrasilAPI: entre dois scores
+   só mudam a revisão e, se o arquivo foi editado, as regras, identificadas pelo hash.
+7. **Valor corrigido passa por conferência de formato.** Uma data mal escrita apagaria os
+   alertas em silêncio.
+8. **Partes também são revisadas** (decisão do usuário, 2026-12-19). Parte `nao_ancorado` é
+   obrigatória. Corrigir troca o documento, que precisa ter dígito verificador certo, e consulta
+   a BrasilAPI de novo, antes de abrir a transação. A linha de `partes` é atualizada: o documento
+   antigo fica em `revisoes`, e a leitura do modelo, em `payload_llm`. CPF entra na trilha só
+   mascarado. `validacoes_cadastrais` ganha `criado_em`, e vale a linha mais recente.
+9. **Limitação conhecida:** só o documento da parte pode ser corrigido; nome e papel, não.
+
+**D30 — Decisões da Tarefa 11 (2026-12-19).**
+
+1. **O expurgo limpa tudo que está em claro sobre as partes:** nome, CNPJ, `cpf_mascarado`,
+   `cpf_hash`, `parte_ref`, papel e a resposta da BrasilAPI. O pseudônimo também sai, porque
+   com o pepper ele ainda aponta para a pessoa. Os alertas são apagados.
+2. **Ficam** as linhas cifradas, sem chave, a trilha de revisão e os scores.
+3. **Banco primeiro, arquivo depois.** Falha no storage responde 503, com a chave já
+   destruída, e repetir o pedido apaga o arquivo. O expurgo é idempotente.
+4. **Expurgar vale em qualquer estado**, e uma análise em andamento não grava mais nada.
+5. **A consulta de um contrato expurgado devolve listas vazias** e o último score.
+6. **Limitações conhecidas:** cópias antigas da DEK sobrevivem em backup, no WAL e em linhas
+   mortas do Postgres até o `VACUUM`, e só servem junto com a KEK; `retencao_ate` não dispara
+   nada; o que foi enviado ao provedor de LLM segue a retenção dele.
+
+**D31 — Decisões da Tarefa 12 (2026-12-19).**
+
+1. **O teste ao vivo exige acerto total contra um gabarito**, e não 80% de ancoragem: com
+   contratos sintéticos, qualquer erro é achado.
+2. **Teste pago só com `-m live` explícito**, com no máximo 3 chamadas e US$ 1 por execução,
+   somando o gravador, conferidos antes de cada chamada.
+3. **Só se grava resposta que bate com o gabarito.** Cada gravação guarda modelo, data e hash
+   do prompt e do esquema; hash diferente gera aviso na suíte.
+4. **Resultado:** 12 chamadas ao `gemini-helium`, seis NDAs duas vezes, acerto total, cerca de
+   US$ 0,40 a preço de tabela. A Anthropic segue sem teste com chave real.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -395,13 +561,13 @@ correções de D13 e as adições de D14/D15 marcadas.
 |---|---|
 | `organizacoes` | `nome`, `cnpj` |
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
-| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+ |
-| `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social`, `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+ |
-| `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `revisado_por_humano`, `revisor_id`, `revisado_em` |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+ |
+| `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
+| `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `conferencia`+, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |
-| `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `risco_detectado`, `revisado_por_humano`, `revisor_id` |
+| `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `presente_corrigido`+, `risco_detectado`🔒, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+, `revisado_por_humano`, `revisor_id`, `revisado_em`+ |
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
-| `alertas` | `contrato_id`, `tipo`, `data_alvo`, `status`, `canal` |
+| `alertas` | `contrato_id`, `tipo`, `data_alvo`, `data_limite`+, `origem_prazo_aviso`+, `status`, `canal` |
 | `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
 
 `+` = não está no diagrama da página. `🔒` = cifrado em repouso por D15.
@@ -436,5 +602,5 @@ As colunas `score_*` guardam **risco** (D1), não saúde. Não criadas nesta fat
    `revisoes`, score novo em `scores_risco` (a linha antiga intacta), e
    `concluido`. Um teste compara os dois scores e o breakdown de cada um.
 8. `DELETE /contratos/{id}` deixa o contrato em `expurgado`, o blob ausente, e
-   uma tentativa de decifrar o que restou falha.
+   a DEK irrecuperável a partir do banco e da KEK.
 9. `README.md` explica como rodar, e `docs/` guarda esta decisão.

@@ -1,5 +1,7 @@
 # Capivara — Fatia vertical (Fase 0) — Plano de implementação
 
+> **Concluído em 2026-12-19.** As 13 tarefas foram feitas. Onde o código difere deste plano, vale o design, em D21 a D31.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Um NDA em PDF entra pela API e sai um registro persistido com partes, campos extraídos ancorados no documento, validação cadastral, score de risco auditável e alertas de prazo — sem dado sensível legível em repouso.
@@ -13,12 +15,12 @@
 ## Global Constraints
 
 - Python **3.12** fixado no `pyproject.toml` (`requires-python = ">=3.12,<3.13"`). O interpretador do sistema é 3.14.4 e não deve ser usado.
-- Modelo LLM: exatamente `claude-opus-5-5`. Chamadas usam `client.messages.parse()` com `fallbacks="default"` e `betas=["server-side-fallback-2026-07-01"]`.
+- Modelo LLM: exatamente `claude-opus-5-5`. Chamadas usam `client.beta.messages.create()` (D22) com `fallbacks="default"` e `betas=["server-side-fallback-2026-07-01"]`.
 - As colunas `score_*` guardam **risco** (0 = limpo, 100 = pior), não saúde — D1 do spec.
 - Pesos da Fase 0: `risco_composto = 0.333 × risco_cadastral + 0.667 × risco_contratual`, renormalizados de 0,15/0,30 sobre 0,45 (D2). `risco_judicial` e `risco_sancoes` ficam `NULL`.
 - Faixas: baixo `< 30`; médio `30 ≤ x ≤ 60`; alto `60 < x ≤ 85`; crítico `> 85` (D12).
 - Toda penalidade vem de `config/score_nda.yaml`. Nenhum número de score hard-coded em código Python.
-- Cifrado em repouso (D15): PDF, `texto_gabarito`, `trecho_fonte`, `valor_extraido`, `valor_corrigido`, payload bruto do LLM, `valor_antes`/`valor_depois`. CPF nunca tem coluna própria — só `cpf_mascarado` e `cpf_hash`.
+- Cifrado em repouso (D15): PDF, `texto_gabarito`, `trecho_fonte`, `valor_extraido`, `valor_corrigido`, payload bruto do LLM, `valor_antes`/`valor_depois`, `risco_detectado`, nome de pessoa física. CPF nunca tem coluna própria — só `cpf_mascarado` e `cpf_hash`.
 - Em claro: CNPJ, razão social, datas, score, breakdown, nomes de cláusula.
 - `scores_risco` é append-only. Correção gera linha nova; `UPDATE` nessa tabela é bug.
 - Todo payload com score carrega `aviso` fixo de triagem automatizada (D10).
@@ -30,8 +32,8 @@
 Classes de entrada que o spec implica e nenhuma tarefa exercita por si. Cada linha ganhou teste na tarefa indicada.
 
 1. **Arquivo que não é PDF** (`.exe` renomeado, PDF truncado) → `400` com motivo, nada persistido, nenhum blob órfão. → Tarefa 9.
-2. **PDF acima do limite da API Anthropic** (32 MB ou 600 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
-3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nos oito primeiros dígitos) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
+2. **PDF acima do limite do provedor de LLM** (Anthropic: 23 MB de PDF, que viram 32 MB em base64, ou 600 páginas; Gemini: 50 MB ou 1.000 páginas) → rejeitado na entrada com motivo explícito, não estourando no meio do pipeline depois de gastar token. → Tarefa 9.
+3. **CNPJ em formatos variados e CNPJ alfanumérico** (formato vigente desde 2026, com letras nas doze primeiras posições) → normalizado e validado; CNPJ alfanumérico não pode ser tratado como inválido. → Tarefa 6.
 4. **Vigência sem data base calculável** ("12 (doze) meses a contar da assinatura", sem data de assinatura no documento) → campo fica sem `data_alvo`, marcado para revisão; o sistema não inventa data nem gera alerta a partir de data imaginada. → Tarefas 5 e 8.
 5. **KEK ausente, vazia ou trocada** → falha explícita na subida ou na leitura, nunca gravação em claro silenciosa nem exceção genérica de biblioteca. → Tarefa 2.
 
@@ -106,7 +108,9 @@ O projeto é de estudo. As notas em `docs/knowledge/` são o material de consult
 | `src/capivara/crypto/envelope.py` | DEK, wrap/unwrap, cifra/decifra de bytes e texto |
 | `src/capivara/crypto/pii.py` | máscara de CPF, `cpf_hash`, `parte_ref`, máscara em texto livre |
 | `src/capivara/adapters/blob.py` | Protocol `BlobStore`, `S3BlobStore` (MinIO) |
-| `src/capivara/adapters/extrator.py` | Protocol `Extrator`, `ExtratorAnthropic` |
+| `src/capivara/adapters/extrator.py` | Protocol `Extrator`, `ExtratorLlm`, `criar_provedor` |
+| `src/capivara/adapters/llm_anthropic.py`, `adapters/llm_gemini.py` | estratégias de `LlmProvider` (D23) |
+| `src/capivara/llm/provedor.py` | Protocol `LlmProvider`, `RespostaLlm`, `Limites`, erros de extração |
 | `src/capivara/adapters/brasilapi.py` | consulta CNPJ e CEP |
 | `src/capivara/llm/esquema.py` | `ExtracaoNDA` e submodelos Pydantic |
 | `src/capivara/servicos/texto.py` | camada de texto do PDF, normalização |
@@ -375,12 +379,13 @@ git commit -m "feat: camada de texto, normalizacao e verificacao de ancoragem"
 - Produces:
   - `ExtracaoNDA` (Pydantic): `partes: list[ParteExtraida]`, `campos: list[CampoExtraidoLLM]`, `clausulas: list[ClausulaAvaliada]`
   - `ParteExtraida`: `tipo_pessoa` (`PJ`|`PF`), `nome_razao_social`, `documento` (CNPJ ou CPF, só dígitos/alfanumérico), `papel_contrato`, `cep`, `trecho_fonte`, `pagina`
-  - `CampoExtraidoLLM`: `campo` (enum: `vigencia_inicio`, `vigencia_fim`, `vigencia_meses`, `prazo_sigilo_meses`, `prazo_aviso_denuncia_dias`, `valor_multa`, `multa_tem_teto`), `valor: str | None`, `trecho_fonte`, `pagina`
+  - `CampoExtraidoLLM`: `campo` (enum: `vigencia_inicio`, `vigencia_fim`, `vigencia_meses`, `renovacao_automatica`, `prazo_sigilo_meses`, `prazo_aviso_denuncia_dias`, `valor_multa`, `multa_tem_teto`), `valor: str | None`, `trecho_fonte`, `pagina`
   - `ClausulaAvaliada`: `clausula_tipo` (as 9 de D7), `presente: Literal["presente","ausente","ambigua"]`, `risco_detectado: str | None`, `trecho_fonte`, `pagina`
   - `class Extrator(Protocol)`: `extrair(pdf: bytes) -> ResultadoExtracao`
   - `ResultadoExtracao`: `extracao: ExtracaoNDA`, `tokens_entrada: int`, `tokens_saida: int`, `custo_usd: Decimal`, `payload_bruto: str`
-  - `ExtratorAnthropic(settings) -> Extrator`; `ExtratorFake(resultado) -> Extrator` em `tests/fakes.py`
-  - `PdfGrandeDemais(Exception)` com os limites 32 MB / 600 páginas
+  - `criar_provedor(settings) -> LlmProvider` e `ExtratorLlm(provedor) -> Extrator` (D23); `ExtratorFake(resultado) -> Extrator` em `tests/fakes.py`
+  - `PdfGrandeDemais(Exception)`; `verificar_limites(pdf, provedor.limites)`, reutilizável na entrada da API
+  - `conferir_valor(campo, valor, trecho) -> Literal["confere","diverge","nao_verificavel"]` em `servicos/conferencia.py` (D22)
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -402,7 +407,7 @@ def test_extrator_anthropic_monta_a_chamada_certa(anthropic_mockado):
     ...
 
 def test_extrator_recusa_pdf_acima_dos_limites():
-    with pytest.raises(PdfGrandeDemais): ExtratorAnthropic(s).extrair(pdf_de_700_paginas())
+    with pytest.raises(PdfGrandeDemais): ExtratorLlm(criar_provedor(s)).extrair(pdf_de_700_paginas())
 
 def test_custo_e_calculado_dos_tokens_reportados():
     # 12_000 entrada / 2_000 saida a 4/20 USD por MTok -> 0.088
@@ -413,7 +418,7 @@ def test_custo_e_calculado_dos_tokens_reportados():
 
 - [ ] **Step 3: Implementar esquema, prompt e adapter**
 
-`ExtratorAnthropic.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada; manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.messages.parse(output_format=ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
+`ExtratorLlm.extrair` conta páginas com pypdf e o tamanho em bytes antes de qualquer chamada. O `AnthropicProvider` manda o PDF como bloco `document` base64 **antes** do bloco de texto; usa `client.beta.messages.create(output_config com o schema de ExtracaoNDA, model="claude-opus-5-5", max_tokens=16000, fallbacks="default", betas=["server-side-fallback-2026-07-01"])`; checa `stop_reason == "refusal"` antes de ler o conteúdo. O prompt instrui, literalmente, que `trecho_fonte` é citação verbatim do documento, nunca paráfrase, e que campo não encontrado vem como `null` em vez de inferência.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -436,9 +441,9 @@ git commit -m "feat: esquema de extracao de NDA e adapter Anthropic"
 - Consumes: `ParteExtraida` da Tarefa 5.
 - Produces:
   - `normalizar_documento(doc: str) -> str`; `cnpj_valido(cnpj: str) -> bool` (aceita numérico e alfanumérico); `cpf_valido(cpf: str) -> bool`
-  - `class ClienteCadastral(Protocol)`: `cnpj(cnpj: str) -> RespostaCnpj`, `cep(cep: str) -> RespostaCep`
-  - `BrasilApi(settings) -> ClienteCadastral`; `FakeCadastral` em `tests/fakes.py`
-  - `validar_parte(parte: ParteExtraida, cliente: ClienteCadastral) -> ResultadoValidacao`
+  - `class ClienteCadastral(Protocol)`: `cnpj(cnpj: str) -> RespostaCnpj`, `cep(cep: str) -> RespostaCep`; ambos levantam `CadastroIndisponivel`
+  - `BrasilApi() -> ClienteCadastral`; `FakeCadastral` em `tests/fakes.py`
+  - `validar_parte(parte: ParteExtraida, cliente: ClienteCadastral) -> ResultadoValidacao | None` (None: parte sem documento, D18)
   - `ResultadoValidacao`: `fonte` (`brasilapi` | `algoritmo_local`), `situacao` (`ativa` | `irregular` | `invalida` | `indeterminada`), `divergencias: list[str]` (`razao_social`, `cep`), `resultado_bruto: dict`, `data_consulta`
 
 - [ ] **Step 1: Escrever os testes que falham**
@@ -447,7 +452,7 @@ git commit -m "feat: esquema de extracao de NDA e adapter Anthropic"
 def test_cnpj_numerico_valido_e_invalido(): ...
 
 def test_cnpj_alfanumerico_e_aceito():
-    # Review Focus 3: formato vigente desde 2026, letras nos 8 primeiros
+    # Review Focus 3: formato vigente desde 2026, letras nas 12 primeiras posicoes
     assert cnpj_valido("12ABC34501DE35") is True
 
 def test_normaliza_pontuacao():
@@ -457,7 +462,7 @@ def test_cpf_com_digito_invalido(): assert cpf_valido("123.456.789-01") is False
 
 def test_cpf_so_tem_fonte_local(parte_pf):
     r = validar_parte(parte_pf, FakeCadastral())
-    assert r.fonte == "algoritmo_local" and r.situacao in {"ativa","invalida"}
+    assert r.fonte == "algoritmo_local" and r.situacao in {"indeterminada","invalida"}  # D24
     assert r.resultado_bruto.get("situacao_cadastral") is None
 
 def test_cnpj_baixado_fica_irregular(): ...
@@ -496,7 +501,7 @@ git commit -m "feat: validacao cadastral de CNPJ, CEP e digito de CPF"
 
 **Interfaces:**
 - Consumes: `ResultadoValidacao` (Tarefa 6), `ClausulaAvaliada` e `CampoExtraidoLLM` (Tarefa 5).
-- Produces: `carregar_config(caminho) -> ConfigScore` (com `hash: str`); `calcular(validacoes, clausulas, campos, config) -> Score`; `Score`: `risco_cadastral: float | None`, `risco_contratual: float`, `risco_judicial: None`, `risco_sancoes: None`, `risco_composto: float`, `faixa: str`, `bloqueio_critico: bool`, `dimensoes_ausentes: list[str]`, `pesos_usados: dict`, `breakdown: list[Penalidade]`, `versao_modelo_score: str`, `hash_config_score: str`. `Penalidade`: `dimensao`, `regra`, `fator`, `pontos`, `fonte`.
+- Produces: `carregar_config(caminho) -> ConfigScore` (com `hash: str`); `calcular(validacoes, clausulas, campos, config) -> Score`; `Score`: `risco_cadastral: float | None`, `risco_contratual: float`, `risco_judicial: None`, `risco_sancoes: None`, `risco_composto: float`, `faixa: str`, `bloqueio_critico: bool`, `dimensoes_ausentes: list[str]`, `pesos_usados: dict`, `breakdown: list[Penalidade]`, `versao_modelo_score: str`, `hash_config_score: str`. `Penalidade`: `dimensao`, `regra`, `fator`, `pontos`, `fonte`, `parte`. `Score` traz também `parte_determinante` (posição da parte, vira `scores_risco.parte_id`). `validacoes` segue a ordem das partes e aceita None (D25).
 
 `config/score_nda.yaml` carrega exatamente as tabelas de D11, as faixas de D12 e `versao_modelo_score: "fase0.1"`.
 
@@ -522,6 +527,14 @@ def test_dimensao_satura_em_100(): ...
 def test_dado_nao_confirmado_cobra_25():
     assert calcular(val_indeterminada, ...).risco_cadastral == 25
 
+def test_cpf_valido_nao_cobra_dado_nao_confirmado():
+    # D24: indeterminada com fonte algoritmo_local nao soma pontos nem cria a dimensao
+    ...
+
+def test_risco_detectado_nao_muda_o_score():
+    # texto livre do modelo varia entre execucoes; contratos iguais tem de ter nota igual
+    ...
+
 def test_renormalizacao_dos_pesos():
     # cadastral 30, contratual 60 -> 0.333*30 + 0.667*60 = 50.0
     assert calcular(...).risco_composto == pytest.approx(50.0, abs=0.05)
@@ -546,7 +559,7 @@ def test_mesmo_input_mesmo_score(): ...
 
 - [ ] **Step 3: Escrever o YAML e implementar `score.py`**
 
-`calcular` acumula penalidades por dimensão, aplica teto 100 por dimensão, trata saturação (regra com `satura: true` fixa a dimensão em 100 e encerra a dimensão), renormaliza os pesos sobre as dimensões presentes e classifica pela faixa. `hash` do config é SHA-256 do arquivo lido.
+`calcular` acumula penalidades por dimensão, aplica teto 100 por dimensão (o excesso vira linha negativa no breakdown, D25), renormaliza os pesos sobre as dimensões presentes e classifica pela faixa. `hash` do config é SHA-256 do arquivo lido.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -567,7 +580,7 @@ git commit -m "feat: score de risco auditavel com breakdown e pesos renormalizad
 
 **Interfaces:**
 - Consumes: `CampoExtraidoLLM` (Tarefa 5).
-- Produces: `derivar_alertas(campos, revisados: bool, hoje: date) -> list[AlertaDerivado]`; `AlertaDerivado`: `tipo` (`vigencia_fim` | `janela_denuncia`), `data_alvo: date`, `status` (`provisorio` | `ativo`), `canal: Literal["nenhum"]`, `origem_prazo_aviso` (`contrato` | `padrao`).
+- Produces: `derivar_alertas(campos, revisados: bool, hoje: date) -> list[AlertaDerivado]`; `AlertaDerivado`: `tipo` (`vigencia_fim` | `janela_denuncia`), `data_alvo: date` (quando avisar), `data_limite: date` (o que vence, D27), `status` (`provisorio` | `ativo`), `canal: Literal["nenhum"]`, `origem_prazo_aviso` (`contrato` | `padrao`).
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -575,7 +588,7 @@ git commit -m "feat: score de risco auditavel com breakdown e pesos renormalizad
 def test_vigencia_fim_gera_tres_gatilhos():
     a = derivar_alertas(campos_com_fim("2027-06-30"), revisados=True, hoje=date(2026,11,30))
     assert sorted(x.data_alvo for x in a if x.tipo=="vigencia_fim") == [
-        date(2027,3,31), date(2027,5,1), date(2027,5,31)]   # 90, 60, 30 dias
+        date(2027,4,1), date(2027,5,1), date(2027,5,31)]   # 90, 60, 30 dias
 
 def test_gatilho_no_passado_nao_e_criado(): ...
 
@@ -592,6 +605,8 @@ def test_data_nao_revisada_nasce_provisoria():
 def test_vigencia_sem_data_base_nao_gera_alerta(campos_sem_data_base):
     # Review Focus 4: nao inventa data de assinatura
     assert derivar_alertas(campos_sem_data_base, revisados=True, hoje=...) == []
+
+def test_sem_renovacao_automatica_nao_ha_janela_de_denuncia(): ...   # D22
 
 def test_canal_e_sempre_nenhum(): ...
 ```
@@ -616,12 +631,12 @@ git commit -m "feat: derivacao de alertas de vigencia e janela de denuncia"
 ## Task 9: Pipeline e API de ingestão
 
 **Files:**
-- Create: `src/capivara/servicos/pipeline.py`, `src/capivara/api/rotas.py`, `src/capivara/api/esquemas.py`, `src/capivara/main.py`
+- Create: `src/capivara/servicos/pipeline.py`, `src/capivara/api/rotas.py`, `src/capivara/api/esquemas.py`, `src/capivara/main.py`, `src/capivara/db/semente.py`, migrações `0004` (organização e revisor) e `0005` (`partes.ordem`)
 - Test: `tests/test_pipeline.py`, `tests/test_api.py`
 
 **Interfaces:**
 - Consumes: todas as tarefas anteriores pelos Protocols (`BlobStore`, `Extrator`, `ClienteCadastral`, `KeyProvider`).
-- Produces: `processar(contrato_id, deps) -> None` (os oito passos do spec §7); rotas `POST /contratos` → `202 {id, status}`, `GET /contratos/{id}`, `GET /contratos/{id}/score`, `GET /healthz`; `LIMITE_BYTES = 32 * 1024**2`, `LIMITE_PAGINAS = 600`.
+- Produces: `processar(contrato_id, deps) -> None` (os oito passos do spec §7); rotas `POST /contratos` → `202 {id, status}`, `GET /contratos/{id}`, `GET /contratos/{id}/score`, `GET /healthz`; limites importados de `adapters/extrator.py`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -637,6 +652,8 @@ def test_pipeline_completo_popula_tudo(sessao, deps_fake):
 def test_trecho_nao_ancorado_forca_revisao(deps_com_trecho_inventado):
     assert campo.ancoragem == "nao_ancorado"
     assert contrato.status == "aguardando_revisao"
+
+def test_valor_que_diverge_do_trecho_forca_revisao(): ...   # D22
 
 def test_pdf_sem_camada_de_texto_termina_em_erro_com_motivo(): ...
 
@@ -659,14 +676,14 @@ def test_cpf_sai_mascarado_na_resposta(cliente): ...
 
 - [ ] **Step 3: Implementar rotas, `main.py` e `processar`**
 
-`POST /contratos` valida o magic number `%PDF-`, o tamanho e a contagem de páginas **antes** de gerar DEK ou gravar linha; só então cifra, sobe ao blob, cria o contrato em `recebido` e agenda o `BackgroundTask`. `processar` percorre os oito passos do spec; exceção em qualquer passo grava `status = erro` com motivo. Dependências entram por injeção, para que o teste passe fakes.
+`POST /contratos` valida o magic number `%PDF-`, o tamanho e a contagem de páginas **antes** de gerar DEK ou gravar linha; só então cifra, sobe ao blob, cria o contrato em `recebido` e agenda o `BackgroundTask`. `processar` percorre os oito passos do spec; exceção em qualquer passo grava `status = erro` com motivo. Dependências entram por injeção, para que o teste passe fakes. Uma migração de dados semeia a organização e o usuário "revisor padrão" (spec §3 e D13).
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/capivara/servicos/pipeline.py src/capivara/api src/capivara/main.py tests/test_pipeline.py tests/test_api.py
+git add src/capivara migrations tests docs pyproject.toml uv.lock
 git commit -m "feat: pipeline de analise e API de ingestao de contrato"
 ```
 
@@ -681,7 +698,7 @@ git commit -m "feat: pipeline de analise e API de ingestao de contrato"
 
 **Interfaces:**
 - Consumes: `calcular` (Tarefa 7), `derivar_alertas` (Tarefa 8), modelos (Tarefa 1).
-- Produces: `revisar(contrato_id, itens: list[ItemRevisao], usuario_id, sessao) -> Score`; `ItemRevisao`: `objeto_tipo` (`campo` | `clausula`), `objeto_id`, `veredito` (`confirmado` | `corrigido`), `valor_novo: str | None`; rota `POST /contratos/{id}/revisao`; `RevisaoIncompleta(Exception)`.
+- Produces: `revisar(contrato_id, itens: list[ItemRevisao], usuario_id, deps) -> Score`; `ItemRevisao`: `objeto_tipo` (`campo` | `clausula`), `objeto_id`, `veredito` (`confirmado` | `corrigido`), `valor_novo: str | None`; rota `POST /contratos/{id}/revisao`; `RevisaoIncompleta(Exception)`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -716,14 +733,14 @@ def test_nenhum_update_em_scores_risco(sessao_que_espiona_sql): ...
 
 - [ ] **Step 3: Implementar `revisao.py` e a rota**
 
-`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) e para todo campo `nao_ancorado`; recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
+`revisar` exige veredito para os seis campos críticos (vigência, renovação, multa, incluídos `renovacao_automatica` e `multa_tem_teto` — D6 e D29), para todo campo `nao_ancorado` ou com conferência `diverge`, e para toda cláusula `nao_ancorado` (uma cláusula "presente" inventada baixaria o score); recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
 - [ ] **Step 5: Commit**
 
 ```bash
-git add src/capivara/servicos/revisao.py src/capivara/api tests/test_revisao.py
+git add src/capivara tests/test_revisao.py docs
 git commit -m "feat: revisao humana com correcao, auditoria e recalculo de score"
 ```
 
@@ -738,7 +755,7 @@ git commit -m "feat: revisao humana com correcao, auditoria e recalculo de score
 
 **Interfaces:**
 - Consumes: `BlobStore` (Tarefa 3), crypto (Tarefa 2), modelos (Tarefa 1).
-- Produces: `expurgar(contrato_id, sessao, blob_store) -> None`; rota `DELETE /contratos/{id}` → `204`.
+- Produces: `expurgar(contrato_id, deps) -> None`; rota `DELETE /contratos/{id}` → `204`.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -748,8 +765,12 @@ def test_expurgo_apaga_blob_destroi_dek_e_marca_status():
     assert contrato.status == "expurgado" and contrato.dek_embrulhada is None
     assert not blob.existe(contrato.arquivo_url)
 
-def test_apos_expurgo_o_que_restou_nao_decifra():
-    with pytest.raises(FalhaDeDecifracao): decifrar_texto(campo.valor_extraido, dek_antiga)
+def test_apos_expurgo_a_dek_nao_e_recuperavel_do_banco():
+    # Quem guardasse a DEK em claro ainda decifraria: a prova e que ela nao sobra em lugar nenhum.
+    embrulhada = contrato.dek_embrulhada
+    expurgar(cid, s, blob)
+    assert embrulhada not in dump_binario_do_banco(s)
+    with pytest.raises(FalhaDeDecifracao): decifrar_texto(campo.valor_extraido, gerar_dek())
 
 def test_delete_de_id_inexistente_responde_404(cliente): ...
 def test_expurgo_e_idempotente(): ...
@@ -772,7 +793,7 @@ def test_trecho_com_cpf_sai_mascarado_na_api(cliente): ...
 
 - [ ] **Step 3: Implementar `expurgo.py` e a rota `DELETE`**
 
-`expurgar` apaga o objeto, zera `dek_embrulhada`, grava `status = expurgado` e mantém as linhas (agora ilegíveis) para trilha. A máscara de CPF na saída é aplicada na camada de resposta, em `api/esquemas.py`, não no banco.
+`expurgar` zera `dek_embrulhada`, limpa tudo que está em claro sobre as partes (nome, CNPJ, `cpf_mascarado`, `cpf_hash`, `parte_ref`, papel, resposta da BrasilAPI), apaga os alertas, grava `status = expurgado` e só então apaga o objeto (D30). As linhas cifradas ficam, ilegíveis, para a trilha. A máscara de CPF na saída é aplicada em `api/esquemas.py`, não no banco.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -793,7 +814,7 @@ git commit -m "feat: expurgo por destruicao de chave e prova de privacidade em r
 - Test: `tests/test_live.py`
 
 **Interfaces:**
-- Consumes: `ExtratorAnthropic` (Tarefa 5), geradores de NDA (Tarefa 4).
+- Consumes: `ExtratorLlm` e `criar_provedor` (Tarefa 5, D23), geradores de NDA (Tarefa 4).
 - Produces: `tests/gravar_fixtures.py` como script (`uv run python -m tests.gravar_fixtures`), que roda o extrator real contra os NDAs sintéticos e grava os payloads em `tests/fixtures/`; marcador `live` registrado em `pyproject.toml`.
 
 - [ ] **Step 1: Escrever o teste ao vivo**
@@ -802,7 +823,8 @@ git commit -m "feat: expurgo por destruicao de chave e prova de privacidade em r
 @pytest.mark.live
 @pytest.mark.parametrize("gerador", [nda_completo, nda_sem_multa, nda_ambiguo])
 def test_extracao_real_valida_e_ancorada(gerador):
-    r = ExtratorAnthropic(settings).extrair(gerador())
+    r = ExtratorLlm(criar_provedor(settings)).extrair(gerador())
+    # Versão final: compara com o gabarito de tests/avaliacao.py e exige acerto total (D31).
     assert len(r.extracao.clausulas) == 9
     gabarito = extrair_texto(gerador())
     ancorados = [c for c in r.extracao.campos
@@ -886,7 +908,7 @@ Referência de código quebrada, seção faltando no template, nota que descreve
 
 - [ ] **Step 4: Escrever `docs/knowledge/README.md`**
 
-Trilha de leitura em três frentes, para quem chega sem contexto: **fundamentos de AI Engineer** (06 → 07 → 13), **segurança e privacidade** (03 → 04), **sistema** (00 → 01 → 02 → 05 → 08 → 09 → 10 → 11 → 12). Mais uma tabela nota → arquivos do código que ela explica.
+Trilha de leitura em três frentes, para quem chega sem contexto: **fundamentos de AI Engineer** (06 → 07 → 13 → 12), **segurança e privacidade** (03 → 04), **sistema** (00 → 01 → 02 → 05 → 08 → 09 → 10 → 11 → 12). Mais uma tabela nota → arquivos do código que ela explica.
 
 - [ ] **Step 5: Rodar a suíte completa**
 

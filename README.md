@@ -1,0 +1,136 @@
+# Capivara
+
+[![CI](https://github.com/RanierDalton/capivara/actions/workflows/ci.yml/badge.svg)](https://github.com/RanierDalton/capivara/actions/workflows/ci.yml)
+
+Análise auditável de acordos de confidencialidade (NDA) brasileiros. Você envia um PDF e recebe as partes, os prazos, os valores, as cláusulas, a situação cadastral dos CNPJs e um score de risco explicado ponto a ponto.
+
+> **É uma triagem, não um parecer.** O resultado aponta pontos de atenção e não substitui avaliação jurídica.
+
+Projeto de estudo e portfólio, na Fase 0: só API e testes, sem tela e sem login.
+
+## A ideia
+
+Um LLM lê contratos bem, mas pode inventar. Aqui, nada do que ele diz é aceito sem verificação:
+
+1. **Toda informação vem com uma citação**, e código procura esse trecho no PDF. Se não achar, o item é marcado como `nao_ancorado`.
+2. **O valor é conferido contra a citação.** "Multa de R$ 50.000,00" lida como 5000 vira `diverge`.
+3. **O score segue regras fixas**, em [config/score_nda.yaml](config/score_nda.yaml). O LLM não dá nota.
+4. **Uma pessoa confirma o que é crítico.** A correção fica ao lado do que o modelo disse, e gera um score novo sem apagar o antigo.
+5. **O conteúdo fica cifrado**, com uma chave por contrato. Apagar o contrato destrói a chave.
+
+```
+PDF → texto → LLM → citação e valor conferidos → CNPJ na BrasilAPI → score → revisão humana
+```
+
+## Como rodar
+
+Você precisa de Docker, [uv](https://docs.astral.sh/uv/) e uma chave do Gemini ou da Anthropic.
+
+```powershell
+docker compose up -d --wait
+```
+
+```powershell
+uv sync
+```
+
+```powershell
+Copy-Item .env.example .env
+```
+
+Gere duas chaves, uma para `CAPIVARA_KEK` e outra para `CPF_PEPPER`, rodando este comando duas vezes:
+
+```powershell
+uv run python -c "import base64,secrets; print(base64.b64encode(secrets.token_bytes(32)).decode())"
+```
+
+No `.env`, preencha as duas, escolha `LLM_PROVIDER` (`gemini` ou `anthropic`) e coloque a chave do provedor escolhido. Depois crie as tabelas e suba a API:
+
+```powershell
+uv run alembic upgrade head
+```
+
+```powershell
+uv run uvicorn capivara.main:app --port 8765
+```
+
+A documentação interativa fica em `http://127.0.0.1:8765/docs`.
+
+> **Camada gratuita do Gemini:** o Google pode usar e revisar o que for enviado. Use só NDAs fictícios. Contrato real exige a camada paga.
+
+### Um NDA de exemplo
+
+```powershell
+uv run python -c "from tests.fixtures.gerar_ndas import nda_ambiguo; open('nda.pdf','wb').write(nda_ambiguo())"
+```
+
+```powershell
+curl.exe -F "arquivo=@nda.pdf;type=application/pdf" -F "tipo=NDA" http://127.0.0.1:8765/contratos
+```
+
+A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
+
+## API
+
+| Rota | O que faz |
+|---|---|
+| `POST /contratos` | recebe o PDF e analisa em segundo plano (202) |
+| `GET /contratos/{id}` | extração, validações, score e alertas |
+| `GET /contratos/{id}/score` | só o score, com cada penalidade |
+| `POST /contratos/{id}/revisao` | confirma ou corrige; exige todo item com `pendencia` |
+| `DELETE /contratos/{id}` | torna o contrato ilegível de forma definitiva |
+| `GET /healthz` | verifica a API e o banco |
+
+## Testes
+
+```powershell
+uv run pytest
+```
+
+Precisa do Docker de pé, mas não de chave de API nem de internet. Sem o Docker:
+
+```powershell
+uv run pytest -m "not integracao"
+```
+
+O GitHub Actions roda a suíte gratuita a cada pull request e a cada envio para a `main`.
+
+**O teste pago** chama o modelo de verdade com três NDAs fictícios, por cerca de US$ 0,10 a preço de tabela. Ele só roda quando pedido e para em três chamadas ou US$ 1 por execução:
+
+```powershell
+uv run pytest -m live
+```
+
+As respostas usadas na suíte comum são reais, gravadas em `tests/fixtures/gravadas/`. Para regravar depois de mudar o prompt, também pagando:
+
+```powershell
+uv run python -m tests.gravar_fixtures nda_completo nda_sem_multa nda_ambiguo
+```
+
+### O que as respostas reais mostraram
+
+Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas vezes cada.
+
+- Valores e presença de cláusulas não mudaram entre as repetições. As citações e o comentário de risco mudaram, e por isso o score ignora esse comentário.
+- O modelo cita trechos maiores que os imaginados na fixture escrita à mão, e às vezes usa a mesma frase para dois campos. O código não precisou de ajuste.
+- **Não leia isso como precisão.** São contratos curtos, limpos e escritos para este projeto. Contratos reais são maiores, mal digitalizados e ambíguos de formas que não previ.
+
+## O que a Fase 0 não faz
+
+- Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.
+- CPF tem só o dígito verificador conferido, porque não há fonte pública que o confirme.
+- Não lê PDF digitalizado (sem OCR). Ele termina em erro, antes de gastar com o modelo.
+- Só NDA, e nenhum alerta é enviado: eles ficam gravados.
+- Na revisão, só o documento da parte pode ser corrigido; nome e papel, não.
+
+## Dívidas conhecidas
+
+- **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
+- **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
+- **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.
+- **O expurgo não alcança cópias:** backups e o log do Postgres podem guardar a chave antiga por um tempo, e o provedor de LLM segue a retenção dele.
+
+## Documentação
+
+- [Design e decisões](docs/superpowers/specs/2026-11-30-capivara-fatia-vertical-design.md), numeradas de D1 em diante.
+- [Notas didáticas](docs/knowledge/): um conceito por arquivo, com o porquê, as alternativas e o código correspondente.
