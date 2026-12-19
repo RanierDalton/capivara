@@ -458,6 +458,20 @@ cuja camada gratuita dispensa comprar crédito para desenvolver.
 4. **A consulta de CEP só ocorre na divergência**, para mostrar ao revisor a cidade do
    CEP do contrato. A divergência vem do endereço que acompanha o CNPJ.
 
+**D25 — Correções da Tarefa 7 (2026-12-18).**
+
+1. **Várias partes: vale a pior.** D11 não dizia como juntar. Somar faria o número de
+   partes virar risco. `scores_risco.parte_id` guarda a parte que determinou o valor.
+2. **Só "multa sem teto" é cobrada.** NDA não tem valor de contrato com que comparar, então
+   "desproporcional" não é calculável na Fase 0 e fica para o revisor.
+3. **Tetos aparecem no breakdown** como linha negativa: a soma das linhas é o risco.
+4. **`risco_detectado` não entra no score.** Com o modelo real, o texto variou entre
+   contratos com a mesma cláusula.
+5. **O composto é arredondado a duas casas antes da faixa**, e o hash ignora CRLF.
+6. **Limitação conhecida: a média dilui fator grave.** CNPJ baixado com cláusulas
+   perfeitas dá 33,3, médio; todas as cláusulas ausentes com CNPJ ativo dá 66,7, alto.
+   Só chega a crítico quem vai mal nas duas dimensões.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

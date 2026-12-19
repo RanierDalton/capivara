@@ -1,0 +1,42 @@
+# Regras do score de risco de NDA: 0 é limpo, 100 é o pior (D1 e D11 do design).
+#
+# Qualquer mudança aqui altera o hash gravado em cada score. Mudou peso, ponto ou faixa,
+# suba também a versão: scores de versões diferentes não são comparáveis.
+#
+# [N] veio da especificação original; [d] foi derivado pela importância da cláusula em um NDA.
+versao_modelo_score: fase0.1
+
+# Só duas das quatro dimensões existem na Fase 0; os pesos são renormalizados entre as
+# que estiverem presentes em cada contrato (D2).
+pesos:
+  cadastral: 0.15
+  contratual: 0.30
+
+cadastral:
+  cnpj_irregular: 100          # [N] qualquer situação diferente de ATIVA
+  documento_invalido: 100      # [N] dígito verificador errado, CNPJ ou CPF
+  razao_social_divergente: 20  # [N] identidade da parte
+  cep_divergente: 15           # [N] dado acessório
+  dado_nao_confirmado: 25      # [d] BrasilAPI sem resposta: "não sei" não pode sair de graça
+
+contratual:
+  clausula_ausente:
+    definicao_confidencial: 20  # [d] sem ela, o NDA não tem o que proteger
+    vigencia: 20                # [d]
+    rescisao: 15                # [N]
+    penalidade: 15              # [d]
+    sigilo_pos_termino: 15      # [d] sem ela, o sigilo acaba com o contrato
+    devolucao: 10               # [d]
+    excecoes: 10                # [d]
+    foro: 10                    # [d]
+    cessao: 5                   # [d]
+  clausula_ambigua:
+    fracao_da_ausente: 0.5  # [N]
+    teto: 30                # [N] soma máxima de todas as ambíguas
+  multa_sem_teto: 20        # [N]
+
+# baixo < 30 | 30 <= médio <= 60 | 60 < alto <= 85 | crítico > 85 (D12)
+faixas:
+  medio_a_partir_de: 30
+  alto_acima_de: 60
+  critico_acima_de: 85

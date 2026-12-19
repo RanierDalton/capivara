@@ -499,7 +499,7 @@ git commit -m "feat: validacao cadastral de CNPJ, CEP e digito de CPF"
 
 **Interfaces:**
 - Consumes: `ResultadoValidacao` (Tarefa 6), `ClausulaAvaliada` e `CampoExtraidoLLM` (Tarefa 5).
-- Produces: `carregar_config(caminho) -> ConfigScore` (com `hash: str`); `calcular(validacoes, clausulas, campos, config) -> Score`; `Score`: `risco_cadastral: float | None`, `risco_contratual: float`, `risco_judicial: None`, `risco_sancoes: None`, `risco_composto: float`, `faixa: str`, `bloqueio_critico: bool`, `dimensoes_ausentes: list[str]`, `pesos_usados: dict`, `breakdown: list[Penalidade]`, `versao_modelo_score: str`, `hash_config_score: str`. `Penalidade`: `dimensao`, `regra`, `fator`, `pontos`, `fonte`.
+- Produces: `carregar_config(caminho) -> ConfigScore` (com `hash: str`); `calcular(validacoes, clausulas, campos, config) -> Score`; `Score`: `risco_cadastral: float | None`, `risco_contratual: float`, `risco_judicial: None`, `risco_sancoes: None`, `risco_composto: float`, `faixa: str`, `bloqueio_critico: bool`, `dimensoes_ausentes: list[str]`, `pesos_usados: dict`, `breakdown: list[Penalidade]`, `versao_modelo_score: str`, `hash_config_score: str`. `Penalidade`: `dimensao`, `regra`, `fator`, `pontos`, `fonte`, `parte`. `Score` traz também `parte_determinante` (posição da parte, vira `scores_risco.parte_id`). `validacoes` segue a ordem das partes e aceita None (D25).
 
 `config/score_nda.yaml` carrega exatamente as tabelas de D11, as faixas de D12 e `versao_modelo_score: "fase0.1"`.
 
@@ -557,7 +557,7 @@ def test_mesmo_input_mesmo_score(): ...
 
 - [ ] **Step 3: Escrever o YAML e implementar `score.py`**
 
-`calcular` acumula penalidades por dimensão, aplica teto 100 por dimensão, trata saturação (regra com `satura: true` fixa a dimensão em 100 e encerra a dimensão), renormaliza os pesos sobre as dimensões presentes e classifica pela faixa. `hash` do config é SHA-256 do arquivo lido.
+`calcular` acumula penalidades por dimensão, aplica teto 100 por dimensão (o excesso vira linha negativa no breakdown, D25), renormaliza os pesos sobre as dimensões presentes e classifica pela faixa. `hash` do config é SHA-256 do arquivo lido.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
@@ -731,7 +731,7 @@ def test_nenhum_update_em_scores_risco(sessao_que_espiona_sql): ...
 
 - [ ] **Step 3: Implementar `revisao.py` e a rota**
 
-`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) e para todo campo `nao_ancorado` ou com conferência `diverge`; recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
+`revisar` exige veredito para todos os campos críticos (vigência, renovação, multa — D6) para todo campo `nao_ancorado` ou com conferência `diverge`, e para toda cláusula `nao_ancorado` (uma cláusula "presente" inventada baixaria o score); recalcula o score a partir dos valores corrigidos quando houver, insere linha nova em `scores_risco`, promove os alertas e só então move o status.
 
 - [ ] **Step 4: Rodar os testes** → PASS.
 
