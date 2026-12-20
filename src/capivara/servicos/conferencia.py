@@ -9,7 +9,7 @@ from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from capivara.llm.esquema import TipoCampo
+from capivara.llm.esquema import CAMPOS_EM_MESES, INDETERMINADO, TipoCampo
 from capivara.servicos.texto import normalizar
 
 Conferencia = Literal["confere", "diverge", "nao_verificavel"]
@@ -64,6 +64,12 @@ _PRAZO = re.compile(
 _REAIS = re.compile(r"r\$ ?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?![\d,]|\.\d)")
 _PERCENTUAL = re.compile(r"(?<![\d.,])(\d+(?:,\d+)?) ?(?:%|por cento\b)")
 _PERCENTUAL_EXTENSO = re.compile(rf"(?<!\w)({_SEQUENCIA}) por cento\b")
+# Exige a palavra de tempo por perto: "valor indeterminado" não é prazo.
+_SEM_FIM = re.compile(
+    r"\b(?:(?:prazo|tempo|periodo|duracao|vigencia) (?:indeterminad|indefinid)[oa]"
+    r"|indeterminadamente|indefinidamente|perpetu(?:[oa]s?|amente|idade)|vitalici[oa]s?"
+    r"|sem prazo (?:determinado|definido))\b"
+)
 
 _PARA_MESES = {"mes": 1, "ano": 12}
 _PARA_DIAS = {"dia": 1, "mes": 30}
@@ -107,6 +113,8 @@ def formato_valido(campo: str, valor: str) -> bool:
                 return False
         case TipoCampo.VALOR_MULTA:
             return bool(re.fullmatch(r"[0-9]+(\.[0-9]+)?%?", valor))
+    if campo in CAMPOS_EM_MESES and valor == INDETERMINADO:
+        return True
     return bool(re.fullmatch(r"[0-9]{1,5}", valor))  # prazos, em meses ou dias
 
 
@@ -115,6 +123,8 @@ def _confere(campo: str, valor: str, texto: str) -> bool:
         case TipoCampo.VIGENCIA_INICIO | TipoCampo.VIGENCIA_FIM:
             return valor in {d.isoformat() for d in _datas(texto)}
         case TipoCampo.VIGENCIA_MESES | TipoCampo.PRAZO_SIGILO_MESES:
+            if valor == INDETERMINADO:
+                return bool(_SEM_FIM.search(texto))
             return int(valor) in _prazos(texto, _PARA_MESES)
         case TipoCampo.PRAZO_AVISO_DENUNCIA_DIAS:
             return int(valor) in _prazos(texto, _PARA_DIAS)

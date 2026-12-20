@@ -25,7 +25,10 @@ Extraia as partes, os campos e as cláusulas deste NDA.
 
 campos: um item para cada tipo, sempre os oito, com valor neste formato:
 - vigencia_inicio e vigencia_fim: AAAA-MM-DD, só se a data estiver escrita no documento.
-- vigencia_meses e prazo_sigilo_meses: número inteiro de meses. Prazo em anos vira meses.
+- vigencia_meses e prazo_sigilo_meses: número inteiro de meses. Prazo em anos vira meses. \
+Se o documento diz que o prazo é indeterminado, perpétuo ou vitalício, use a palavra \
+indeterminado, e não null. Se isso vale só para parte das informações e as demais têm prazo em \
+número, use o número.
 - prazo_aviso_denuncia_dias: número inteiro de dias. Prazo em meses vira dias, com mês de 30.
 - renovacao_automatica e multa_tem_teto: true ou false. null se o documento não trata do assunto. \
 Multa declarada sem limite é false.

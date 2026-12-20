@@ -36,6 +36,15 @@ def test_contrato_gerado_nao_cita_instituicao_nem_pessoa_do_original(nome):
     assert mp.gerar(nome) == mp.gerar(nome)
 
 
+# Respostas pedidas antes de D39, quando prazo indeterminado só podia sair como "não consta".
+# Some quando estes dois contratos forem medidos de novo.
+ANTES_DE_D39 = [
+    "publico_pge_sp: prazo_sigilo_meses: erro_silencioso (None, esperado indeterminado)",
+    "publico_joinville: vigencia_meses: erro_so_revisao (None, esperado indeterminado)",
+    "publico_joinville: prazo_sigilo_meses: erro_silencioso (None, esperado indeterminado)",
+]
+
+
 def test_respostas_reais_gravadas_so_erram_onde_uma_pessoa_confere():
     respostas = [r for f in medicao.PASTA_PUBLICOS.glob("*.json") for r in medicao.gravadas(f)]
     assert len(respostas) >= 4
@@ -43,6 +52,7 @@ def test_respostas_reais_gravadas_so_erram_onde_uma_pessoa_confere():
         com_modelo(r["caso"])
     detalhes = medicao.relatorio(respostas).split("\n\n")[1]
     assert [d.strip() for d in detalhes.splitlines() if "erro_" in d] == [
+        *ANTES_DE_D39,
         "publico_unicamp: cláusula vigencia: erro_so_revisao (ambigua, esperado presente)",
         "publico_unicamp: cláusula cessao: erro_so_revisao (ambigua, esperado presente)",
     ]

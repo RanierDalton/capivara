@@ -1,6 +1,7 @@
 """Respostas certas dos NDAs públicos. Escritas em 2026-12-20, ANTES de o modelo ver os textos.
 
-Mudar algo aqui depois de medir é mudar a régua: só com o motivo registrado no design (D35).
+Mudar algo aqui depois de medir é mudar a régua: só com o motivo registrado no design (D35). Em D39, os
+prazos indeterminados deixaram de ser "não consta", porque o formato passou a aceitá-los.
 
 Estes textos são mais vagos que os fictícios. Onde um leitor cuidadoso poderia ler de dois jeitos,
 `discutiveis` e os valores múltiplos aceitam os dois, e o comentário diz por quê.
@@ -8,6 +9,7 @@ Estes textos são mais vagos que os fictícios. Onde um leitor cuidadoso poderia
 
 from functools import partial
 
+from capivara.llm.esquema import INDETERMINADO
 from tests.fixtures.modelos_publicos import PUBLICOS, gerar
 from tests.gabarito import NADA, Caso, Esperado, unico
 
@@ -56,7 +58,8 @@ _CASOS = {
             "vigencia_fim": NADA,
             "vigencia_meses": unico("36", "permanecerão em vigor por 3 (três) anos"),
             "renovacao_automatica": NADA,
-            "prazo_sigilo_meses": NADA,  # tempo indeterminado não é número de meses
+            "prazo_sigilo_meses": unico(
+                INDETERMINADO, "por tempo indeterminado, salvo acordo em contrário"),
             "prazo_aviso_denuncia_dias": unico(
                 "30", "com antecedência mínima de 30 (trinta) dias"),
         },
@@ -138,9 +141,11 @@ _CASOS = {
             "vigencia_inicio": Esperado(
                 (None, "2027-03-10"), None),
             "vigencia_fim": NADA,
-            "vigencia_meses": NADA,  # prazo indeterminado
+            "vigencia_meses": unico(
+                INDETERMINADO, "permanecem válidas por prazo indeterminado"),
             "renovacao_automatica": NADA,
-            "prazo_sigilo_meses": NADA,
+            "prazo_sigilo_meses": unico(
+                INDETERMINADO, "permanecem válidas por prazo indeterminado"),
             "prazo_aviso_denuncia_dias": NADA,
         },
         trechos={

@@ -175,7 +175,7 @@ Para esse caso, o sistema agora tenta uma segunda vez, pedindo citações curtas
 ## Dívidas conhecidas
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
-- **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
+- **Prazo indeterminado ainda não foi medido com o modelo.** O sistema já aceita e mostra "Por tempo indeterminado", mas o pedido ao modelo mudou e nenhuma chamada paga confirmou o resultado. Contratos analisados antes continuam mostrando "Não consta no contrato".
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.

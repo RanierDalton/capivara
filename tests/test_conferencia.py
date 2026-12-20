@@ -33,6 +33,12 @@ from capivara.servicos.conferencia import conferir_valor
     ("valor_multa", "25%", "pagará vinte e cinco por cento do valor"),
     ("valor_multa", "100%", "cem por cento do valor"),
     ("valor_multa", "20%", "20 por cento do valor"),
+    ("prazo_sigilo_meses", "indeterminado", "manter sigilo por tempo indeterminado"),
+    ("prazo_sigilo_meses", "indeterminado", "permanecem válidas por prazo\nindeterminado"),
+    ("prazo_sigilo_meses", "indeterminado", "o dever de sigilo é perpétuo"),
+    ("prazo_sigilo_meses", "indeterminado", "subsistirá em caráter vitalício"),
+    ("prazo_sigilo_meses", "indeterminado", "o sigilo perdurará indefinidamente"),
+    ("vigencia_meses", "indeterminado", "vigorará sem prazo determinado"),
 ])
 def test_confere(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "confere"
@@ -64,6 +70,15 @@ def test_confere(campo, valor, trecho):
                  "primeiro de fevereiro de dois mil e vinte e sete", id="ano-cortado"),
     pytest.param("vigencia_inicio", "2027-03-02",
                  "vinte e dois de março de dois mil e vinte e sete", id="dia-cortado"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "pelo prazo de 5 (cinco) anos",
+                 id="tem-prazo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "mesmo após o término do contrato",
+                 id="nao-diz-o-prazo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "multa em valor indeterminado",
+                 id="outra-coisa-indeterminada"),
+    pytest.param("prazo_sigilo_meses", "36", "por tempo indeterminado", id="numero-inventado"),
+    pytest.param("prazo_aviso_denuncia_dias", "indeterminado", "aviso por prazo indeterminado",
+                 id="so-vale-para-meses"),
 ])
 def test_diverge(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "diverge"

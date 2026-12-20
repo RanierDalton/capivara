@@ -303,7 +303,8 @@ def test_documento_digitado_errado_e_recusado(abrir_sessao):
 
 @pytest.mark.parametrize(("nome", "valor"), [
     ("valor_multa", "50 mil"), ("vigencia_fim", "30/11/2028"), ("vigencia_fim", "2028-02-31"),
-    ("vigencia_meses", "24 meses"), ("vigencia_meses", "²"), ("renovacao_automatica", "sim"),
+    ("vigencia_meses", "24 meses"), ("vigencia_meses", "²"), ("vigencia_meses", "Indeterminado"),
+    ("prazo_aviso_denuncia_dias", "indeterminado"), ("renovacao_automatica", "sim"),
     ("multa_tem_teto", ""), ("foro", "talvez"), ("foro", None),
 ])
 def test_valor_em_formato_errado_e_recusado(deps, nome, valor):
@@ -312,6 +313,23 @@ def test_valor_em_formato_errado_e_recusado(deps, nome, valor):
     with pytest.raises(ItemInvalido):
         revisar_tudo(deps, cid, **{nome: valor})
     assert contrato(deps, cid).status == "aguardando_revisao" and not ler(deps, Revisao, cid)
+
+
+def test_prazo_indeterminado_e_diferente_de_nao_consta(abrir_sessao):
+    dados = extracoes.nda_completo()
+    sigilo = next(x for x in dados["campos"] if x["campo"] == "prazo_sigilo_meses")
+    sigilo |= {"valor": "indeterminado", "trecho_fonte": "permanecerão por tempo indeterminado"}
+    deps = deps_de_teste(abrir_sessao, dados)
+    pdf = ndas.nda_sigilo_indeterminado()
+    cid = analisar(deps, pdf)
+    extraido = campo(deps, cid, "prazo_sigilo_meses")
+    assert abrir(deps, cid, extraido.valor_extraido) == "indeterminado"
+    assert (extraido.ancoragem, extraido.conferencia) == ("ancorado", "confere")
+    # Sem data de fim, um prazo indeterminado não pode gerar alerta nem derrubar a conta.
+    revisar_tudo(deps, cid, vigencia_meses="indeterminado", vigencia_fim=None)
+    vigencia = campo(deps, cid, "vigencia_meses")
+    assert abrir(deps, cid, vigencia.valor_corrigido) == "indeterminado"
+    assert contrato(deps, cid).status == "concluido" and not ler(deps, Alerta, cid)
 
 
 def test_item_repetido_ou_de_outro_contrato_e_recusado(deps):

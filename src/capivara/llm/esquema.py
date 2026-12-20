@@ -35,6 +35,10 @@ class TipoCampo(StrEnum):
     MULTA_TEM_TETO = "multa_tem_teto"
 
 
+INDETERMINADO = "indeterminado"  # valor de CAMPOS_EM_MESES; null é "o documento não diz"
+CAMPOS_EM_MESES = frozenset({TipoCampo.VIGENCIA_MESES, TipoCampo.PRAZO_SIGILO_MESES})
+
+
 class ParteExtraida(BaseModel):
     tipo_pessoa: Literal["PJ", "PF"]
     nome_razao_social: str

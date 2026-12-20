@@ -705,6 +705,26 @@ resolve o item 4 de D36.
 6. **O que fica de fora:** a aparência, outros navegadores, celular, leitor de tela e o desenho do
    PDF na página certa, que é do leitor do Chrome. O teste confere só o endereço pedido.
 
+**D39 — Prazo indeterminado é um valor (2026-12-20).** Resolve a pendência de D35.6.
+
+1. **`vigencia_meses` e `prazo_sigilo_meses` aceitam a palavra `indeterminado`**, além do número.
+   Nulo volta a ter um sentido só: o documento não diz. A vigência entrou junto porque tinha o
+   mesmo defeito, e mudar o pedido duas vezes custaria duas medições.
+2. **Nenhuma coluna nova.** O valor já é texto cifrado, e o nome do campo continua o mesmo, para
+   não quebrar contratos e respostas já gravados. O custo: um campo "em meses" traz uma palavra.
+3. **O código confere a palavra na citação:** prazo ou tempo indeterminado, perpétuo, vitalício,
+   sem prazo determinado. "Valor indeterminado" não serve. Uma forma não prevista vira "diverge" e
+   vai para uma pessoa. Uma negação ("não será perpétuo") passaria, como já passa com números.
+4. **Prazo misto:** se só parte das informações tem sigilo sem fim, como segredos de negócio, vale
+   o número das demais. A parte sem fim não aparece no campo.
+5. **Não muda score nem alertas.** Sigilo sem fim pode ser bom ou ruim, conforme o lado de quem lê.
+   Sem data de fim, não há alerta de vigência.
+6. **O gabarito de dois contratos públicos mudou** (PGE-SP e Joinville), porque o formato mudou. As
+   respostas gravadas são do pedido antigo e agora contam três erros, listados no teste. Os
+   números de D36 valem para o formato daquela data.
+7. **Falta medir.** O pedido ao modelo mudou, e só uma chamada paga mostra se ele usa a palavra, e
+   se continua acertando o contrato longo, que mistura dez anos com prazo indeterminado.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
