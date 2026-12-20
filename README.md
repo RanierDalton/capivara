@@ -160,7 +160,7 @@ Depois dessa medição, duas correções: cláusula ambígua passou a exigir rev
 
 O modelo apontou as contradições entre o quadro e o corpo e não caiu nos números enganosos. Os textos continuam fictícios, e o gabarito foi ajustado uma vez, com o motivo em D32 no design. Em 3 de 14 pedidos, o provedor estava indisponível ou no limite de uso.
 
-**Nos NDAs escritos por outras pessoas**, em 2026-12-20, foram 5 pedidos e 4 respostas: 76 itens, nenhum errado. Em 5 deles o texto permite duas leituras, e as duas valiam. O código desconfiou de uma citação, e com razão: o modelo tinha pulado uma palavra. O quinto contrato foi recusado pelo Gemini, que bloqueia respostas parecidas demais com texto já publicado.
+**Nos NDAs escritos por outras pessoas**, em 2026-12-20, quatro dos cinco contratos tiveram resposta: 76 itens, nenhum errado. Em 5 deles o texto permite duas leituras, e as duas valiam. O código desconfiou de uma citação, e com razão: o modelo tinha pulado uma palavra. O quinto foi recusado pelo Gemini nas 4 tentativas. Ele bloqueia respostas parecidas demais com texto já publicado.
 
 ## O que a Fase 0 não faz
 
@@ -172,7 +172,7 @@ O modelo apontou as contradições entre o quadro e o corpo e não caiu nos núm
 
 ## Dívidas conhecidas
 
-- **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). A análise termina em erro, e ainda não há nova tentativa nem mensagem clara.
+- **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). A análise termina em erro, sem mensagem clara, e repetir o pedido não resolve.
 - **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.

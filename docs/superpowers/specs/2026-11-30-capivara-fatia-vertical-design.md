@@ -654,9 +654,11 @@ uma por contrato. Quatro responderam, por US$ 0,20 a preço de tabela.
 3. **O contrato da Unicamp foi recusado pelo Gemini, com motivo `RECITATION`:** a resposta repetia
    texto que ele reconhece como publicado. Pedimos citação literal, e NDA costuma ser feito de
    texto padrão, então isso pode atingir contrato real. Há relatos do mesmo bloqueio em documentos
-   jurídicos de quem os enviou. Não sabemos se repetir o pedido resolve: foi uma tentativa só.
+   jurídicos de quem os enviou. **Repetir o mesmo pedido não resolve:** mais três tentativas no
+   mesmo dia, três recusas (4 de 4), sem nenhum texto de volta. Que a causa seja a citação
+   literal é hipótese, ainda sem teste.
 4. **Hoje, essa recusa encerra a análise em `erro`**, com um motivo que o usuário não entende. E a
-   medição não soma o custo de um pedido recusado, que o provedor pode cobrar.
+   medição não soma o custo de um pedido recusado: pela entrada, US$ 0,006 cada, a preço de tabela.
 5. **O que isto não prova:** uma resposta por contrato não mede variação, e quatro contratos são
    poucos. Continuam sem medição os itens de D35.7.
 
