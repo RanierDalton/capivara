@@ -720,10 +720,13 @@ resolve o item 4 de D36.
 5. **Não muda score nem alertas.** Sigilo sem fim pode ser bom ou ruim, conforme o lado de quem lê.
    Sem data de fim, não há alerta de vigência.
 6. **O gabarito de dois contratos públicos mudou** (PGE-SP e Joinville), porque o formato mudou. As
-   respostas gravadas são do pedido antigo e agora contam três erros, listados no teste. Os
-   números de D36 valem para o formato daquela data.
-7. **Falta medir.** O pedido ao modelo mudou, e só uma chamada paga mostra se ele usa a palavra, e
-   se continua acertando o contrato longo, que mistura dez anos com prazo indeterminado.
+   respostas do pedido antigo contam três erros nesse gabarito. Elas ficam gravadas como registro,
+   e o teste usa a mais nova de cada contrato. Os números de D36 valem para o formato daquela data.
+7. **Medido no `gemini-helium`:** três chamadas, US$ 0,145, 57 de 57 itens certos. Ele respondeu
+   "indeterminado" na PGE-SP e em Joinville, e manteve 120 meses no contrato longo, que mistura dez
+   anos com prazo indeterminado.
+8. **O que isto não prova:** uma resposta por contrato não mede variação. Os outros oito contratos
+   das medições e as seis respostas usadas na suíte comum são do pedido anterior.
 
 ## 10. Modelo de dados da fatia
 

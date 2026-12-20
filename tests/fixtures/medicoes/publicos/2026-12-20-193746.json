@@ -1,0 +1,293 @@
+{
+ "medido_em": "2026-12-20T19:37:46+00:00",
+ "versao_do_pedido": "d12f10ae8c3f4806",
+ "custo_das_falhas_usd": "0",
+ "respostas": [
+  {
+   "caso": "publico_pge_sp",
+   "modelo": "gemini-helium",
+   "custo_usd": "0.048618",
+   "tentativas": 1,
+   "resposta": {
+    "partes": [
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "ACME TECNOLOGIA LTDA",
+      "documento": "99888777000100",
+      "papel_contrato": "divulgadora e receptora",
+      "cep": "01310100",
+      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no",
+      "pagina": 1
+     },
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "BETA SERVIÇOS S.A.",
+      "documento": "99777555000101",
+      "papel_contrato": "divulgadora e receptora",
+      "cep": null,
+      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no",
+      "pagina": 1
+     }
+    ],
+    "campos": [
+     {
+      "campo": "vigencia_inicio",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "vigencia_fim",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "vigencia_meses",
+      "valor": "36",
+      "trecho_fonte": "ACORDO permanecerão em vigor por 3 (três) anos",
+      "pagina": 3
+     },
+     {
+      "campo": "renovacao_automatica",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "prazo_sigilo_meses",
+      "valor": "indeterminado",
+      "trecho_fonte": "durante a vigência deste ACORDO por tempo indeterminado,",
+      "pagina": 3
+     },
+     {
+      "campo": "prazo_aviso_denuncia_dias",
+      "valor": "30",
+      "trecho_fonte": "escrito com antecedência mínima de 30 (trinta) dias.",
+      "pagina": 3
+     },
+     {
+      "campo": "valor_multa",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "multa_tem_teto",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ],
+    "clausulas": [
+     {
+      "clausula_tipo": "definicao_confidencial",
+      "presente": "presente",
+      "risco_detectado": "A cláusula 1.1 inclui informações orais, mas o item 1.1.1 exige identificação expressa por escrito ou em documento separado, o que pode gerar disputa sobre divulgações orais não formalizadas.",
+      "trecho_fonte": "1.1. Definição. As PARTES comprometem-se a manter o",
+      "pagina": 1
+     },
+     {
+      "clausula_tipo": "excecoes",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "1.3. Exceções. As obrigações de confidencialidade e sigilo",
+      "pagina": 1
+     },
+     {
+      "clausula_tipo": "vigencia",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "3.1. Prazo. As obrigações de confidencialidade estabelecidas neste",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "rescisao",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "4.1. Este ACORDO pode ser extinto por escrito",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "sigilo_pos_termino",
+      "presente": "presente",
+      "risco_detectado": "O sigilo pós-término por tempo indeterminado impõe obrigação perpétua à parte receptora, salvo acordo em contrário.",
+      "trecho_fonte": "Não obstante, a PARTE RECEPTORA deverá manter sigilo",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "devolucao",
+      "presente": "presente",
+      "risco_detectado": "Prevê apenas a destruição mediante solicitação, sem estipular devolução formal, prazo para cumprimento ou comprovação da destruição.",
+      "trecho_fonte": "4.3. Mediante solicitação por escrito da PARTE DIVULGADORA,",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "penalidade",
+      "presente": "presente",
+      "risco_detectado": "Não há previsão de multa contratual, apenas responsabilização por danos comprovadamente causados, o que pode dificultar a reparação em caso de violação.",
+      "trecho_fonte": "2.6. Responsabilidade. A PARTE que, por ação ou",
+      "pagina": 2
+     },
+     {
+      "clausula_tipo": "foro",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "5.4. Foro. Para dirimir quaisquer controvérsias decorrentes deste",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "cessao",
+      "presente": "ausente",
+      "risco_detectado": "Ausência de cláusula proibindo ou regulando a cessão do acordo e das obrigações a terceiros.",
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ]
+   }
+  },
+  {
+   "caso": "publico_joinville",
+   "modelo": "gemini-helium",
+   "custo_usd": "0.04332",
+   "tentativas": 1,
+   "resposta": {
+    "partes": [
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "Município de Vila Exemplo",
+      "documento": "99888777000100",
+      "papel_contrato": "contratante",
+      "cep": null,
+      "trecho_fonte": "CONTRATANTE: Município de Vila Exemplo, pessoa jurídica de",
+      "pagina": 1
+     },
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "BETA SERVIÇOS S.A.",
+      "documento": "99777555000101",
+      "papel_contrato": "contratado",
+      "cep": null,
+      "trecho_fonte": "CONTRATADO: BETA SERVIÇOS S.A., sociedade por ações, inscrita",
+      "pagina": 1
+     }
+    ],
+    "campos": [
+     {
+      "campo": "vigencia_inicio",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "vigencia_fim",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "vigencia_meses",
+      "valor": "indeterminado",
+      "trecho_fonte": "estabelecidas neste termo permanecem válidas por prazo indeterminado,",
+      "pagina": 2
+     },
+     {
+      "campo": "renovacao_automatica",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "prazo_sigilo_meses",
+      "valor": "indeterminado",
+      "trecho_fonte": "estabelecidas neste termo permanecem válidas por prazo indeterminado,",
+      "pagina": 2
+     },
+     {
+      "campo": "prazo_aviso_denuncia_dias",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "valor_multa",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "multa_tem_teto",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ],
+    "clausulas": [
+     {
+      "clausula_tipo": "definicao_confidencial",
+      "presente": "presente",
+      "risco_detectado": "A definição inclui 'demais informações obtidas em razão do contrato', sendo ampla e sem exigência de marcação prévia.",
+      "trecho_fonte": "Informações Confidenciais: Todos os dados pessoais, logs de",
+      "pagina": 1
+     },
+     {
+      "clausula_tipo": "excecoes",
+      "presente": "ausente",
+      "risco_detectado": "Não há cláusula de exceções ao sigilo, como informações de domínio público, já conhecidas ou exigidas por ordem judicial.",
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "clausula_tipo": "vigencia",
+      "presente": "presente",
+      "risco_detectado": "Vigência por prazo indeterminado, impondo obrigação permanente sem data de encerramento.",
+      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste termo permanecem",
+      "pagina": 2
+     },
+     {
+      "clausula_tipo": "rescisao",
+      "presente": "ausente",
+      "risco_detectado": "O termo não estabelece hipóteses, procedimento ou prazo de aviso prévio para rescisão antecipada.",
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "clausula_tipo": "sigilo_pos_termino",
+      "presente": "presente",
+      "risco_detectado": "O sigilo pós-término é perpétuo/indeterminado, gerando ônus permanente para a contratada.",
+      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste termo permanecem",
+      "pagina": 2
+     },
+     {
+      "clausula_tipo": "devolucao",
+      "presente": "ausente",
+      "risco_detectado": "Não há previsão de devolução ou destruição das informações confidenciais após o encerramento do contrato.",
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "clausula_tipo": "penalidade",
+      "presente": "ambigua",
+      "risco_detectado": "Remete às penalidades contratuais do instrumento principal sem especificar os valores ou limites neste termo.",
+      "trecho_fonte": "A violação das obrigações de confidencialidade sujeitará a",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "foro",
+      "presente": "presente",
+      "risco_detectado": null,
+      "trecho_fonte": "Fica eleito o foro da Comarca de Vila",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "cessao",
+      "presente": "ausente",
+      "risco_detectado": "Não há cláusula regulando a cessão ou transferência do termo a terceiros ou sucessores.",
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ]
+   }
+  }
+ ]
+}
