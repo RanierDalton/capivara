@@ -39,7 +39,7 @@ O resto pode ser confirmado, mas não trava a conclusão. A consulta do contrato
 
 **Uma revisão por vez** (`src/capivara/servicos/revisao.py:115`). O `SELECT ... FOR UPDATE` trava o contrato. Sem isso, duas pessoas corrigindo juntas registrariam o mesmo "antes".
 
-**A pessoa também erra.** O valor corrigido passa por conferência de formato (`src/capivara/servicos/conferencia.py:98`). "30/11/2028" no lugar de "2028-11-30" apagaria os alertas em silêncio.
+**A pessoa também erra.** O valor corrigido passa por conferência de formato (`src/capivara/servicos/conferencia.py:113`). "30/11/2028" no lugar de "2028-11-30" apagaria os alertas em silêncio.
 
 ## Alternativas e por que não
 

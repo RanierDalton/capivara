@@ -218,6 +218,41 @@ def test_correcoes_chegam_ao_banco_no_formato_certo(em_revisao):
     expect(item(p, "Multa")).to_contain_text("O modelo disse: R$ 50.000,00")
 
 
+def test_prazo_indeterminado_nao_aparece_como_nao_consta(em_revisao):
+    dados = extracoes.nda_completo()
+    sigilo = next(c for c in dados["campos"] if c["campo"] == "prazo_sigilo_meses")
+    sigilo |= {"valor": "indeterminado", "trecho_fonte": "por tempo indeterminado"}
+    t = em_revisao(dados)
+    p = t.pagina
+    expect(item(p, "Sigilo depois do término").locator(".valor")).to_have_text(
+        "Por tempo indeterminado")
+
+    duracao = item(p, "Duração")
+    clicar(duracao, "Corrigir")
+    nada = duracao.get_by_label("Não consta no contrato")
+    sem_fim = duracao.get_by_label("Por tempo indeterminado")
+    nada.check()
+    sem_fim.check()  # as duas respostas se excluem
+    expect(nada).not_to_be_checked()
+    expect(duracao.get_by_role("textbox")).to_be_disabled()
+    sem_fim.uncheck()
+    expect(duracao.get_by_role("textbox")).to_be_enabled()
+    sem_fim.check()
+    clicar(duracao, "Usar este valor")
+    expect(duracao.locator(".valor")).to_have_text("Por tempo indeterminado")
+
+    aviso = item(p, "Aviso para encerrar")
+    p.get_by_text("Prazos e valores (").click()
+    clicar(aviso, "Corrigir")
+    expect(aviso.get_by_label("Por tempo indeterminado")).to_have_count(0)
+    clicar(aviso, "Cancelar")
+
+    confirmar_o_que_falta(p)
+    concluir(p).click()
+    expect(p.get_by_text("Revisão registrada.")).to_be_visible()
+    assert campo(consultar(t), "vigencia_meses")["valor"] == "indeterminado"
+
+
 def test_desfazer_bloqueia_a_conclusao_de_novo(em_revisao):
     p = em_revisao().pagina
     confirmar_o_que_falta(p)

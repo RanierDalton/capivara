@@ -46,6 +46,9 @@ const SITUACOES = {
 };
 const ALERTAS = { vigencia_fim: "Fim da vigência", janela_denuncia: "Último dia para encerrar" };
 
+const INDETERMINADO = "indeterminado"; // como a API escreve; é diferente de null, "não consta"
+const SEM_FIM = "Por tempo indeterminado";
+
 const tela = document.getElementById("tela");
 let decisoes = new Map(); // id do item -> o que será enviado
 let visita = 0; // muda a cada navegação: resposta de uma tela antiga é descartada
@@ -98,6 +101,7 @@ const dia = (iso) => iso.split("-").reverse().join("/");
 function mostrar(tipo, valor) {
   if (valor == null) return "Não consta no contrato";
   if (tipo === "data" && /^\d{4}-\d\d-\d\d$/.test(valor)) return dia(valor);
+  if (tipo === "meses" && valor === INDETERMINADO) return SEM_FIM;
   if (tipo === "meses") return valor === "1" ? "1 mês" : `${valor} meses`;
   if (tipo === "dias") return valor === "1" ? "1 dia" : `${valor} dias`;
   if (tipo === "sim_nao") return { true: "Sim", false: "Não" }[valor] || valor;
@@ -388,14 +392,26 @@ function cartao(item, irPara, atualizar) {
         "aria-describedby": `${id}-erro`,
       });
     const erro = el("p", { class: "ruim", id: `${id}-erro`, role: "alert" });
+    const marcas = []; // respostas prontas, que se excluem e dispensam a digitação
+    const marca = () => {
+      const caixinha = el("input", {
+        type: "checkbox",
+        onchange: () => {
+          for (const outra of marcas) if (outra !== caixinha) outra.checked = false;
+          entrada.disabled = caixinha.checked;
+          erro.textContent = "";
+        },
+      });
+      marcas.push(caixinha);
+      return caixinha;
+    };
+    const semFim = item.tipo === "meses" && marca();
     // Cláusula que não consta é "ausente"; nos demais, "não consta" é uma resposta própria.
-    const nada = item.tipo !== "clausula" && el("input", {
-      type: "checkbox",
-      onchange: (evento) => { entrada.disabled = evento.target.checked; erro.textContent = ""; },
-    });
+    const nada = item.tipo !== "clausula" && marca();
     const usar = (evento) => {
       evento.preventDefault();
       const valor = nada && nada.checked ? null
+        : semFim && semFim.checked ? INDETERMINADO
         : opcoes ? entrada.value : ler(item.tipo, entrada.value);
       if (valor === undefined) {
         erro.textContent = `Não entendi o valor. ${DICAS[item.tipo]}.`;
@@ -408,6 +424,7 @@ function cartao(item, irPara, atualizar) {
     return el("form", { class: "edicao", novalidate: true, onsubmit: usar },
       el("label", { for: id }, opcoes ? "Valor correto" : `Valor correto. ${DICAS[item.tipo]}`),
       entrada,
+      semFim && el("label", { class: "opcao" }, semFim, SEM_FIM),
       nada && el("label", { class: "opcao" }, nada, "Não consta no contrato"), erro,
       el("div", { class: "acoes" }, el("button", { class: "forte" }, "Usar este valor"),
         el("button", { type: "button", class: "leve", onclick: () => desenhar(false) }, "Cancelar")));

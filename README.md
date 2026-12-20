@@ -164,6 +164,8 @@ O modelo apontou as contradições entre o quadro e o corpo e não caiu nos núm
 
 Para esse caso, o sistema agora tenta uma segunda vez, pedindo citações curtas. Com isso, o quinto contrato teve resposta: 17 de 19 itens certos. Nos outros dois, o modelo chamou de ambígua uma cláusula que o gabarito dava como presente, e os dois iriam para revisão humana.
 
+Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta". Os dois contratos públicos com esse prazo e o fictício mais longo foram medidos de novo com o pedido atual: 57 de 57 itens certos.
+
 ## O que a Fase 0 não faz
 
 - Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.
@@ -175,7 +177,7 @@ Para esse caso, o sistema agora tenta uma segunda vez, pedindo citações curtas
 ## Dívidas conhecidas
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
-- **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
+- **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.

@@ -91,6 +91,10 @@ VIGENCIA_DO_PRIMEIRO_ENVIO = (
     "Este acordo produzirá efeitos por 18 (dezoito) meses, contados do primeiro envio de "
     "informações confidenciais pela REVELADORA à RECEPTORA."
 )
+SIGILO_INDETERMINADO = (
+    "As obrigações de confidencialidade permanecerão por tempo indeterminado, mesmo após o "
+    "término deste acordo."
+)
 AMBIGUAS = {
     "definicao_confidencial": (
         "As partes manterão sigilo sobre informações relevantes, conforme o bom senso."
@@ -152,6 +156,11 @@ def nda_vigencia_sem_data_base() -> bytes:
 
 def nda_prazo_do_primeiro_envio() -> bytes:
     return _montar(PARTES_PJ, CLAUSULAS | {"vigencia": VIGENCIA_DO_PRIMEIRO_ENVIO}, FECHO_COM_DATA)
+
+
+def nda_sigilo_indeterminado() -> bytes:
+    return _montar(
+        PARTES_PJ, CLAUSULAS | {"sigilo_pos_termino": SIGILO_INDETERMINADO}, FECHO_COM_DATA)
 
 
 def pdf_escaneado_sem_texto() -> bytes:

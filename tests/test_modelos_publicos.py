@@ -37,8 +37,11 @@ def test_contrato_gerado_nao_cita_instituicao_nem_pessoa_do_original(nome):
 
 
 def test_respostas_reais_gravadas_so_erram_onde_uma_pessoa_confere():
-    respostas = [r for f in medicao.PASTA_PUBLICOS.glob("*.json") for r in medicao.gravadas(f)]
-    assert len(respostas) >= 4
+    # Vale a resposta mais nova de cada contrato: as anteriores a D39 não tinham como dizer
+    # "indeterminado" e ficam só como registro.
+    arquivos = sorted(medicao.PASTA_PUBLICOS.glob("*.json"))
+    respostas = list({r["caso"]: r for f in arquivos for r in medicao.gravadas(f)}.values())
+    assert {r["caso"] for r in respostas} == set(CASOS_PUBLICOS)
     for r in respostas:
         com_modelo(r["caso"])
     detalhes = medicao.relatorio(respostas).split("\n\n")[1]

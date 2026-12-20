@@ -33,6 +33,19 @@ from capivara.servicos.conferencia import conferir_valor
     ("valor_multa", "25%", "pagará vinte e cinco por cento do valor"),
     ("valor_multa", "100%", "cem por cento do valor"),
     ("valor_multa", "20%", "20 por cento do valor"),
+    ("prazo_sigilo_meses", "indeterminado", "manter sigilo por tempo indeterminado"),
+    ("prazo_sigilo_meses", "indeterminado", "permanecem válidas por prazo\nindeterminado"),
+    ("prazo_sigilo_meses", "indeterminado", "o dever de sigilo é perpétuo"),
+    ("prazo_sigilo_meses", "indeterminado", "o dever de segredo subsistirá em caráter vitalício"),
+    ("prazo_sigilo_meses", "indeterminado",
+     "as obrigações de confidencialidade previstas neste termo são perpétuas"),
+    ("prazo_sigilo_meses", "indeterminado", "Vigência e perpetuidade do sigilo"),
+    ("prazo_sigilo_meses", "indeterminado", "o prazo de sigilo é indeterminado"),
+    ("prazo_sigilo_meses", "indeterminado",
+     "as obrigações de confidencialidade são indeterminadas"),
+    ("vigencia_meses", "indeterminado", "o prazo do contrato será indeterminado"),
+    ("prazo_sigilo_meses", "indeterminado", "o sigilo perdurará indefinidamente"),
+    ("vigencia_meses", "indeterminado", "vigorará sem prazo determinado"),
 ])
 def test_confere(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "confere"
@@ -64,6 +77,28 @@ def test_confere(campo, valor, trecho):
                  "primeiro de fevereiro de dois mil e vinte e sete", id="ano-cortado"),
     pytest.param("vigencia_inicio", "2027-03-02",
                  "vinte e dois de março de dois mil e vinte e sete", id="dia-cortado"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "pelo prazo de 5 (cinco) anos",
+                 id="tem-prazo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "mesmo após o término do contrato",
+                 id="nao-diz-o-prazo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "multa em valor indeterminado",
+                 id="outra-coisa-indeterminada"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "multa perpétua", id="multa-perpetua"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "as obrigações previstas neste contrato serão perpétuas", id="outra-obrigacao"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "o sigilo de número indeterminado de documentos", id="quantidade-indeterminada"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "penalidade vitalícia",
+                 id="penalidade-vitalicia"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "mantido o sigilo, concede licença perpétua e irrevogável", id="licenca-perpetua"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "poderá armazenar indefinidamente as cópias", id="outro-verbo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "o dever de sigilo não é perpétuo",
+                 id="negado"),
+    pytest.param("prazo_sigilo_meses", "36", "por tempo indeterminado", id="numero-inventado"),
+    pytest.param("prazo_aviso_denuncia_dias", "indeterminado", "aviso por prazo indeterminado",
+                 id="so-vale-para-meses"),
 ])
 def test_diverge(campo, valor, trecho):
     assert conferir_valor(campo, valor, trecho) == "diverge"
@@ -82,11 +117,12 @@ def test_booleano_fora_do_formato_diverge():
     assert conferir_valor("multa_tem_teto", "talvez", "limitada a esse valor") == "diverge"
 
 
-@pytest.mark.parametrize("repetido", ["vinte e ", "dois mil e vinte e sete ", "dez e dez "])
+@pytest.mark.parametrize("repetido", ["vinte e ", "dois mil e vinte e sete ", "dez e dez ",
+                                      "sigilo de prazo "])
 def test_trecho_hostil_nao_trava_a_conferencia(repetido):
     inicio = perf_counter()
     for campo, valor in (("valor_multa", "5%"), ("vigencia_fim", "2027-01-01"),
-                         ("vigencia_meses", "7")):
+                         ("vigencia_meses", "7"), ("vigencia_meses", "indeterminado")):
         assert conferir_valor(campo, valor, repetido * 3000) == "diverge"
     assert perf_counter() - inicio < 5  # sem o limite de repetições, passava de um minuto
 
