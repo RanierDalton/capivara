@@ -663,7 +663,7 @@ uma por contrato. Quatro responderam, por US$ 0,20 a preço de tabela.
    poucos. Continuam sem medição os itens de D35.7.
 
 **D37 — Segunda tentativa quando a resposta é bloqueada por cópia (2026-12-20).** Muda D20 e
-resolve o item 4 de D36, menos o custo.
+resolve o item 4 de D36.
 
 1. **Só no bloqueio por cópia, e uma vez só**, o extrator repete o pedido com uma instrução a mais:
    citações de 4 a 8 palavras. As outras recusas seguem sem repetição. O primeiro pedido não
@@ -680,7 +680,12 @@ resolve o item 4 de D36, menos o custo.
 5. **O que se perde:** citação curta mostra menos contexto a quem revisa. A da vigência ancorou sem
    trazer o prazo. Se a segunda tentativa também for bloqueada, a análise termina em erro, agora
    com uma mensagem que explica o motivo.
-6. **Continua em aberto:** o custo de um pedido bloqueado duas vezes só aparece no log.
+6. **O custo de uma falha vem no próprio erro** e entra no teto da medição. No sistema, ele
+   continua só no log.
+7. **As respostas gravadas dos contratos públicos têm as citações cortadas** em até 8 palavras,
+   porque o texto é de terceiros. O corte mantém o veredito do código sobre cada citação, e a
+   conta saiu igual. A citação inteira se perde. Para não misturar as pastas, casos públicos e
+   fictícios são medidos em separado.
 
 ## 10. Modelo de dados da fatia
 

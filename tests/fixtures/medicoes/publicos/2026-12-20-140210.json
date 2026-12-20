@@ -6,6 +6,7 @@
    "caso": "publico_ufg",
    "modelo": "gemini-helium",
    "custo_usd": "0.0540465",
+   "tentativas": 1,
    "resposta": {
     "partes": [
      {
@@ -14,7 +15,7 @@
       "documento": "99888777000100",
       "papel_contrato": "reveladora e receptora",
       "cep": "01310100",
-      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no CNPJ sob o nº 99.888.777/0001-00, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100, neste ato representada por sua administradora, MARIA EXEMPLO DA SILVA, CPF nº 123.456.789-09, adiante referida como “ACME”.",
+      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no",
       "pagina": 1
      },
      {
@@ -23,7 +24,7 @@
       "documento": "99777555000101",
       "papel_contrato": "reveladora e receptora",
       "cep": null,
-      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP, neste ato representada por seu diretor, JOÃO EXEMPLO DE SOUZA, CPF nº 987.654.321-00, adiante referida como “BETA”;",
+      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no",
       "pagina": 1
      }
     ],
@@ -43,19 +44,19 @@
      {
       "campo": "vigencia_meses",
       "valor": "24",
-      "trecho_fonte": "O presente Termo entra em vigor na data de sua assinatura, com vigência de 24 (vinte e quatro) meses.",
+      "trecho_fonte": "com vigência de 24 (vinte e quatro) meses.",
       "pagina": 3
      },
      {
       "campo": "renovacao_automatica",
       "valor": "false",
-      "trecho_fonte": "as Partes deverão, em comum acordo, estender este prazo mediante a assinatura de um aditivo.",
+      "trecho_fonte": "as Partes deverão, em comum acordo, estender este",
       "pagina": 3
      },
      {
       "campo": "prazo_sigilo_meses",
       "valor": "60",
-      "trecho_fonte": "a confidencialidade da Informações que receber e que esta perdurará pelo prazo de 5 (cinco) anos a partir da data em que tenham contato com as Informações",
+      "trecho_fonte": "esta perdurará pelo prazo de 5 (cinco) anos",
       "pagina": 3
      },
      {
@@ -82,56 +83,56 @@
       "clausula_tipo": "definicao_confidencial",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Que as Informações a serem tratadas como confidenciais compreendem inclusive, toda Informação, dado técnico, segredos comerciais ou conhecimento (Know-how), incluindo, mas não se limitando, a informação relativa a planos de negócios, produtos ou serviços, projeções financeira",
+      "trecho_fonte": "Que as Informações a serem tratadas como confidenciais",
       "pagina": 2
      },
      {
       "clausula_tipo": "excecoes",
       "presente": "presente",
       "risco_detectado": "Não inclui exceção expressa para divulgação exigida por lei ou ordem judicial.",
-      "trecho_fonte": "E, por fim, as Partes declaram entender que somente são excludentes das obrigações de confidencialidade as seguintes hipóteses:",
+      "trecho_fonte": "E, por fim, as Partes declaram entender que",
       "pagina": 4
      },
      {
       "clausula_tipo": "vigencia",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "O presente Termo entra em vigor na data de sua assinatura, com vigência de 24 (vinte e quatro) meses.",
+      "trecho_fonte": "O presente Termo entra em vigor na data",
       "pagina": 3
      },
      {
       "clausula_tipo": "rescisao",
       "presente": "presente",
       "risco_detectado": "Não estabelece prazo determinado para sanar descumprimento nem para denúncia unilateral sem justa causa.",
-      "trecho_fonte": "III – por descumprimento de quaisquer de suas cláusulas, mediante notificação formal à Parte inadimplente para que sane a irregularidade no prazo razoável a ser fixado;",
+      "trecho_fonte": "III – por descumprimento de quaisquer de suas",
       "pagina": 3
      },
      {
       "clausula_tipo": "sigilo_pos_termino",
       "presente": "presente",
       "risco_detectado": "O prazo de sigilo de 5 anos é contado a partir do contato com a informação, e não do término do acordo.",
-      "trecho_fonte": "e esta perdurará pelo prazo de 5 (cinco) anos a partir da data em que tenham contato com as Informações, independentemente da rescisão de contratos que venham a ser firmados",
+      "trecho_fonte": "e esta perdurará pelo prazo de 5 (cinco)",
       "pagina": 3
      },
      {
       "clausula_tipo": "devolucao",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "e a retornar prontamente a Informação revelada sob forma escrita ou tangível, juntamente de todas e quaisquer cópias, microfilmes, reproduções ou trabalhos derivados, esteja ele em qualquer formato, tão logo a Parte Reveladora o requeira, durante",
+      "trecho_fonte": "e a retornar prontamente a Informação revelada sob",
       "pagina": 2
      },
      {
       "clausula_tipo": "penalidade",
       "presente": "presente",
       "risco_detectado": "Não prevê multa contratual pré-fixada em caso de violação, exigindo comprovação judicial de perdas e danos.",
-      "trecho_fonte": "a Parte que lhe der causa responderá pelos danos comprovadamente decorrentes de sua conduta, na medida de sua culpabilidade, assegurado o contraditório e a ampla defesa, podendo a Parte prejudicada pleitear judicialmente as perdas e danos eventualmente suportados, nos termos da legislação aplicável;",
+      "trecho_fonte": "a Parte que lhe der causa responderá pelos",
       "pagina": 2
      },
      {
       "clausula_tipo": "foro",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Caso inviabilizada a conciliação, fica eleito o foro da Justiça Federal, Seção Judiciária do Estado de Goiás, para dirimir os conflitos, renunciando-se a qualquer outro por mais privilegiado que seja.",
+      "trecho_fonte": "Caso inviabilizada a conciliação, fica eleito o foro",
       "pagina": 4
      },
      {
@@ -148,6 +149,7 @@
    "caso": "publico_pge_sp",
    "modelo": "gemini-helium",
    "custo_usd": "0.0438285",
+   "tentativas": 1,
    "resposta": {
     "partes": [
      {
@@ -156,7 +158,7 @@
       "documento": "99888777000100",
       "papel_contrato": "divulgadora e receptora",
       "cep": "01310100",
-      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no CNPJ sob o nº 99.888.777/0001-00, com sede na Avenida Paulista, 1000, São Paulo, SP, CEP 01310-100",
+      "trecho_fonte": "ACME TECNOLOGIA LTDA, sociedade empresária limitada, inscrita no",
       "pagina": 1
      },
      {
@@ -165,7 +167,7 @@
       "documento": "99777555000101",
       "papel_contrato": "divulgadora e receptora",
       "cep": null,
-      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP",
+      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita no",
       "pagina": 1
      }
     ],
@@ -185,7 +187,7 @@
      {
       "campo": "vigencia_meses",
       "valor": "36",
-      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste ACORDO permanecerão em vigor por 3 (três) anos a partir da data de assinatura deste ACORDO.",
+      "trecho_fonte": "ACORDO permanecerão em vigor por 3 (três) anos",
       "pagina": 3
      },
      {
@@ -203,7 +205,7 @@
      {
       "campo": "prazo_aviso_denuncia_dias",
       "valor": "30",
-      "trecho_fonte": "mediante aviso prévio e por escrito com antecedência mínima de 30 (trinta) dias.",
+      "trecho_fonte": "escrito com antecedência mínima de 30 (trinta) dias.",
       "pagina": 3
      },
      {
@@ -224,56 +226,56 @@
       "clausula_tipo": "definicao_confidencial",
       "presente": "presente",
       "risco_detectado": "Exige identificação prévia e expressa por escrito (cláusula 1.1.1), o que pode deixar de fora informações orais ou sensíveis não marcadas formalmente.",
-      "trecho_fonte": "Somente serão consideradas INFORMAÇÕES CONFIDENCIAIS as que forem expressamente identificadas como tal, por escrito ou em documento separado, pela PARTE interessada na sua proteção.",
+      "trecho_fonte": "Somente serão consideradas INFORMAÇÕES CONFIDENCIAIS as que forem",
       "pagina": 1
      },
      {
       "clausula_tipo": "excecoes",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "As obrigações de confidencialidade e sigilo não se aplicarão às informações que:",
+      "trecho_fonte": "As obrigações de confidencialidade e sigilo não se",
       "pagina": 1
      },
      {
       "clausula_tipo": "vigencia",
       "presente": "presente",
       "risco_detectado": "O prazo de 3 anos depende da data da assinatura digital, que não consta no texto do instrumento.",
-      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste ACORDO permanecerão em vigor por 3 (três) anos a partir da data de assinatura deste ACORDO.",
+      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste ACORDO permanecerão",
       "pagina": 3
      },
      {
       "clausula_tipo": "rescisao",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Este ACORDO pode ser extinto por escrito por qualquer uma das PARTES, a qualquer momento, mediante aviso prévio e por escrito com antecedência mínima de 30 (trinta) dias.",
+      "trecho_fonte": "Este ACORDO pode ser extinto por escrito por",
       "pagina": 3
      },
      {
       "clausula_tipo": "sigilo_pos_termino",
       "presente": "ambigua",
       "risco_detectado": "Há contradição e ambiguidade entre o prazo de 3 anos para as obrigações de confidencialidade e a obrigação de manter sigilo por tempo indeterminado.",
-      "trecho_fonte": "Não obstante, a PARTE RECEPTORA deverá manter sigilo sobre as INFORMAÇÕES CONFIDENCIAIS divulgadas durante a vigência deste ACORDO por tempo indeterminado, salvo acordo em contrário.",
+      "trecho_fonte": "Não obstante, a PARTE RECEPTORA deverá manter sigilo",
       "pagina": 3
      },
      {
       "clausula_tipo": "devolucao",
       "presente": "presente",
       "risco_detectado": "Prevê destruição apenas mediante solicitação por escrito da parte divulgadora e não estabelece prazo para cumprimento nem exceção para retenção legal.",
-      "trecho_fonte": "Mediante solicitação por escrito da PARTE DIVULGADORA, a PARTE RECEPTORA concorda em destruir todas as cópias das INFORMAÇÕES CONFIDENCIAIS recebidas, juntamente com quaisquer materiais derivados, a menos que seja acordado de outra forma por escrito entre as PARTES.",
+      "trecho_fonte": "Mediante solicitação por escrito da PARTE DIVULGADORA, a",
       "pagina": 3
      },
      {
       "clausula_tipo": "penalidade",
       "presente": "presente",
       "risco_detectado": "Não prevê multa contratual (cláusula penal), limitando-se à reparação de danos comprovadamente causados.",
-      "trecho_fonte": "A PARTE que, por ação ou omissão culposa ou dolosa, violar obrigação deste ACORDO responderá pelos danos comprovadamente causados à outra PARTE",
+      "trecho_fonte": "A PARTE que, por ação ou omissão culposa",
       "pagina": 2
      },
      {
       "clausula_tipo": "foro",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Para dirimir quaisquer controvérsias decorrentes deste ACORDO, as PARTES elegem o foro da Comarca da Capital do Estado de São Paulo, renunciando a qualquer outro, por mais privilegiado que seja.",
+      "trecho_fonte": "Para dirimir quaisquer controvérsias decorrentes deste ACORDO, as",
       "pagina": 4
      },
      {
@@ -290,6 +292,7 @@
    "caso": "publico_usp",
    "modelo": "gemini-helium",
    "custo_usd": "0.0459735",
+   "tentativas": 1,
    "resposta": {
     "partes": [
      {
@@ -339,13 +342,13 @@
      {
       "campo": "prazo_sigilo_meses",
       "valor": "60",
-      "trecho_fonte": "As PARTES comprometem-se a manter sigilo por um período de 5 (cinco) anos, a partir da data de assinatura deste termo",
+      "trecho_fonte": "sigilo por um período de 5 (cinco) anos,",
       "pagina": 1
      },
      {
       "campo": "prazo_aviso_denuncia_dias",
       "valor": "15",
-      "trecho_fonte": "mediante o envio de notificação escrita à outra parte, com antecedência mínima de 15 (quinze) dias.",
+      "trecho_fonte": "parte, com antecedência mínima de 15 (quinze) dias.",
       "pagina": 1
      },
      {
@@ -366,56 +369,56 @@
       "clausula_tipo": "definicao_confidencial",
       "presente": "presente",
       "risco_detectado": "Definição abrange todas as informações técnicas e documentos referentes à tecnologia, sem exigir marcação formal ou identificação prévia do que é confidencial.",
-      "trecho_fonte": "todas as informações técnicas e documentos que tomarem conhecimento referente à tecnologia, necessários para os estudos e análises que serão utilizados para a definição da concretização ou não da parceria e/ou exploração",
+      "trecho_fonte": "todas as informações técnicas e documentos que tomarem",
       "pagina": 1
      },
      {
       "clausula_tipo": "excecoes",
       "presente": "presente",
       "risco_detectado": "Não prevê exceção expressa para divulgação exigida por lei ou ordem judicial.",
-      "trecho_fonte": "excetuando-se aquelas que: 1.1 ao tempo de sua transmissão à parte receptora, ou posteriormente, sejam ou venham a ser de domínio público, conforme evidenciado por publicações idôneas, desde que a divulgação não tenha sido causada pela própria parte receptora;",
+      "trecho_fonte": "excetuando-se aquelas que: 1.1 ao tempo de sua",
       "pagina": 1
      },
      {
       "clausula_tipo": "vigencia",
       "presente": "ambigua",
       "risco_detectado": "O instrumento não define um prazo próprio de vigência do acordo, apenas o período de sigilo de 5 anos a partir da assinatura.",
-      "trecho_fonte": "As PARTES comprometem-se a manter sigilo por um período de 5 (cinco) anos, a partir da data de assinatura deste termo",
+      "trecho_fonte": "As PARTES comprometem-se a manter sigilo por um",
       "pagina": 1
      },
      {
       "clausula_tipo": "rescisao",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "O presente instrumento poderá ser rescindido por qualquer das partes, mantida a obrigação de confidencialidade pelo prazo previsto no item 1, mediante o envio de notificação escrita à outra parte, com antecedência mínima de 15 (quinze) dias.",
+      "trecho_fonte": "O presente instrumento poderá ser rescindido por qualquer",
       "pagina": 1
      },
      {
       "clausula_tipo": "sigilo_pos_termino",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "mantida a obrigação de confidencialidade pelo prazo previsto no item 1",
+      "trecho_fonte": "mantida a obrigação de confidencialidade pelo prazo previsto",
       "pagina": 1
      },
      {
       "clausula_tipo": "devolucao",
       "presente": "presente",
       "risco_detectado": "A obrigação de devolução ou destruição é mencionada apenas para o caso de rescisão, sem prazo fixo ou exigência de certificado de destruição.",
-      "trecho_fonte": "Neste caso, a parte receptora das informações deverá devolver prontamente à outra parte ou destruir com segurança todas as informações confidenciais recebidas, juntamente com cópias que estejam em seu poder.",
+      "trecho_fonte": "Neste caso, a parte receptora das informações deverá",
       "pagina": 1
      },
      {
       "clausula_tipo": "penalidade",
       "presente": "ambigua",
       "risco_detectado": "A cláusula limita-se a mencionar sanções civis e penais genéricas, sem estipular multa contratual, valor ou critérios de indenização.",
-      "trecho_fonte": "A parte infratora deste termo de confidencialidade fica sujeita às sanções civis e penais.",
+      "trecho_fonte": "A parte infratora deste termo de confidencialidade fica",
       "pagina": 1
      },
      {
       "clausula_tipo": "foro",
       "presente": "presente",
       "risco_detectado": "Elege as Varas da Fazenda Pública, incompatíveis com a natureza privada das duas partes qualificadas no Anexo I.",
-      "trecho_fonte": "Fica eleito o Foro da Comarca de São Paulo, em uma de suas Varas da Fazenda Pública, para dirimir quaisquer controvérsias ou dúvidas decorrentes deste ajuste, com renúncia de qualquer outro, por mais privilegiado que seja.",
+      "trecho_fonte": "Fica eleito o Foro da Comarca de São",
       "pagina": 2
      },
      {
@@ -432,6 +435,7 @@
    "caso": "publico_joinville",
    "modelo": "gemini-helium",
    "custo_usd": "0.0539355",
+   "tentativas": 1,
    "resposta": {
     "partes": [
      {
@@ -440,7 +444,7 @@
       "documento": "99888777000100",
       "papel_contrato": "contratante",
       "cep": null,
-      "trecho_fonte": "CONTRATANTE: Município de Vila Exemplo, pessoa jurídica de direito público interno, inscrito no CNPJ nº 99.888.777/0001-00, representado pela Secretaria de Administração e Planejamento (SAP).",
+      "trecho_fonte": "CONTRATANTE: Município de Vila Exemplo, pessoa jurídica de",
       "pagina": 1
      },
      {
@@ -449,7 +453,7 @@
       "documento": "99777555000101",
       "papel_contrato": "contratado",
       "cep": null,
-      "trecho_fonte": "CONTRATADO: BETA SERVIÇOS S.A., sociedade por ações, inscrita no CNPJ sob o nº 99.777.555/0001-01, com sede em São Paulo, SP, neste ato representada por seu diretor, JOÃO EXEMPLO DE SOUZA, CPF nº 987.654.321-00, doravante denominado simplesmente \"TERCEIRO\".",
+      "trecho_fonte": "CONTRATADO: BETA SERVIÇOS S.A., sociedade por ações, inscrita",
       "pagina": 1
      }
     ],
@@ -508,7 +512,7 @@
       "clausula_tipo": "definicao_confidencial",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Informações Confidenciais: Todos os dados pessoais, logs de telemetria, logs de segurança, informações sobre ameaças e incidentes, configurações técnicas, relatórios, procedimentos operacionais, metodologias, fluxos de processo, estruturas organizacionais e demais informações obtidas em razão do contrato, independentemente do meio, formato ou suporte em que estejam registradas.",
+      "trecho_fonte": "Informações Confidenciais: Todos os dados pessoais, logs de",
       "pagina": 1
      },
      {
@@ -522,7 +526,7 @@
       "clausula_tipo": "vigencia",
       "presente": "presente",
       "risco_detectado": "Vigência por prazo indeterminado, sem limite temporal definido.",
-      "trecho_fonte": "CLÁUSULA 8ª - VIGÊNCIA E PERPETUIDADE DO SIGILO As obrigações de confidencialidade estabelecidas neste termo permanecem válidas por prazo indeterminado, subsistindo mesmo após o término do contrato, rescisão, distrato ou qualquer outra forma de encerramento da relação contratual.",
+      "trecho_fonte": "CLÁUSULA 8ª - VIGÊNCIA E PERPETUIDADE DO SIGILO",
       "pagina": 2
      },
      {
@@ -536,7 +540,7 @@
       "clausula_tipo": "sigilo_pos_termino",
       "presente": "presente",
       "risco_detectado": "O sigilo pós-término é por prazo indeterminado, gerando obrigação perpétua para a contratada.",
-      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste termo permanecem válidas por prazo indeterminado, subsistindo mesmo após o término do contrato, rescisão, distrato ou qualquer outra forma de encerramento da relação contratual.",
+      "trecho_fonte": "As obrigações de confidencialidade estabelecidas neste termo permanecem",
       "pagina": 2
      },
      {
@@ -550,14 +554,14 @@
       "clausula_tipo": "penalidade",
       "presente": "presente",
       "risco_detectado": "Remete as penalidades contratuais ao instrumento principal sem definir valor ou teto, e prevê responsabilidade integral por prejuízos diretos, morais e regulatórios.",
-      "trecho_fonte": "A violação das obrigações de confidencialidade sujeitará a CONTRATADA às penalidades contratuais previstas no instrumento principal, sem prejuízo da responsabilização civil e criminal pelos danos causados.",
+      "trecho_fonte": "A violação das obrigações de confidencialidade sujeitará a",
       "pagina": 3
      },
      {
       "clausula_tipo": "foro",
       "presente": "presente",
       "risco_detectado": null,
-      "trecho_fonte": "Fica eleito o foro da Comarca de Vila Exemplo/SC para dirimir questões decorrentes deste termo, renunciando as partes a qualquer outro, por mais privilegiado que seja.",
+      "trecho_fonte": "Fica eleito o foro da Comarca de Vila",
       "pagina": 3
      },
      {

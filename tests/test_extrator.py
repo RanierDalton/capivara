@@ -275,9 +275,19 @@ def test_bloqueio_por_copia_tenta_de_novo_com_citacoes_curtas():
 def test_bloqueio_por_copia_repetido_para_na_segunda_e_explica():
     api = ApiGemini()
     api.bloquear_por_copia(3)
-    with pytest.raises(ExtracaoRecusada, match="parecida demais com texto já publicado"):
+    with pytest.raises(ExtracaoRecusada, match="parecida demais com texto já publicado") as erro:
         ExtratorLlm(api.provedor()).extrair(ndas.nda_completo())
     assert len(api.pedidos) == 2
+    assert erro.value.custo_usd == Decimal("0.012")
+
+
+def test_falha_na_segunda_tentativa_guarda_o_custo_da_primeira():
+    api = ApiGemini()
+    api.bloquear_por_copia(1)
+    api.responder("{")
+    with pytest.raises(RespostaInvalida) as erro:
+        ExtratorLlm(api.provedor()).extrair(ndas.nda_completo())
+    assert erro.value.custo_usd == Decimal("0.006") + Decimal("0.033")
 
 
 def test_outras_recusas_nao_sao_repetidas(api, extrator):

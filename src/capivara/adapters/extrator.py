@@ -15,7 +15,8 @@ from capivara.adapters.llm_gemini import GeminiProvider
 from capivara.llm.esquema import ExtracaoNDA
 from capivara.llm.prompt import CITACOES_CURTAS, INSTRUCAO, SISTEMA
 from capivara.llm.provedor import (
-    ExtracaoRecusada, Limites, LlmProvider, PdfGrandeDemais, RespostaInvalida, RespostaLlm,
+    ExtracaoRecusada, FalhaDeExtracao, Limites, LlmProvider, PdfGrandeDemais, RespostaInvalida,
+    RespostaLlm, custo_total,
 )
 from capivara.servicos.texto import contar_paginas
 from capivara.settings import Settings
@@ -57,7 +58,16 @@ class ExtratorLlm:
 
     def extrair(self, pdf: bytes) -> ResultadoExtracao:
         verificar_limites(pdf, self.provedor.limites)
-        respostas = [self._chamar(pdf, INSTRUCAO)]
+        respostas: list[RespostaLlm] = []
+        try:
+            return self._extrair(pdf, respostas)
+        except FalhaDeExtracao as erro:
+            erro.custo_usd = custo_total(respostas)
+            raise
+
+    def _extrair(self, pdf: bytes, respostas: list[RespostaLlm]) -> ResultadoExtracao:
+        """Guarda cada resposta em `respostas`, para o custo não se perder se algo falhar."""
+        respostas.append(self._chamar(pdf, INSTRUCAO))
         if respostas[0].fim == "copia":
             # Repetir o mesmo pedido não adianta: medido em D36.
             respostas.append(self._chamar(pdf, INSTRUCAO + CITACOES_CURTAS))
@@ -74,7 +84,7 @@ class ExtratorLlm:
         return ResultadoExtracao(
             extracao=_validar(r.texto), tokens_entrada=sum(t.tokens_entrada for t in respostas),
             tokens_saida=sum(t.tokens_saida for t in respostas),
-            custo_usd=sum((t.custo_usd for t in respostas), Decimal(0)), payload_bruto=r.texto,
+            custo_usd=custo_total(respostas), payload_bruto=r.texto,
             modelo=r.modelo, tentativas=len(respostas),
         )
 

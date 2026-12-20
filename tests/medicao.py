@@ -37,6 +37,7 @@ PASTA = Path(__file__).parent / "fixtures" / "medicoes"
 PASTA_PUBLICOS = PASTA / "publicos"  # refazer esta conta exige os modelos baixados
 TETO_USD = Decimal("1.50")  # por execução; confere entre uma rodada e a próxima
 SIMULTANEAS = 3
+PALAVRAS = 8  # tamanho das citações de texto de terceiros nas respostas gravadas
 
 Resultado = Literal["certo", "alarme_falso", "erro_avisado", "erro_so_revisao", "erro_silencioso"]
 EXPLICACAO: dict[Resultado, str] = {
@@ -229,21 +230,52 @@ def gravadas(arquivo: Path) -> list[dict]:
     return json.loads(arquivo.read_text(encoding="utf-8"))["respostas"]
 
 
-def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
-    """Uma chamada paga por nome, ou duas se a resposta for bloqueada por cópia. Para ao passar do teto, sem perder o que já foi pago."""
+def encurtar_citacoes(resposta: dict, texto: str) -> dict:
+    """Corta as citações de texto de terceiros, que vão para um repositório público.
+
+    De cada uma fica o pedaço mais curto, a partir de `PALAVRAS` palavras, em que o código
+    chega ao mesmo veredito que na citação inteira.
+    """
+    def veredito(item: dict, trecho: str) -> tuple:
+        return verificar_ancoragem(trecho, texto), (
+            conferir_valor(item["campo"], item["valor"], trecho) if "campo" in item else None)
+
+    def curto(item: dict) -> str | None:
+        trecho = item["trecho_fonte"]
+        palavras = (trecho or "").split()
+        for n in range(PALAVRAS, len(palavras)):
+            for i in range(len(palavras) - n + 1):
+                pedaco = " ".join(palavras[i:i + n])
+                if veredito(item, pedaco) == veredito(item, trecho):
+                    return pedaco
+        return trecho
+
+    return {lista: [i | {"trecho_fonte": curto(i)} for i in itens]
+            for lista, itens in resposta.items()}
+
+
+def medir(nomes: list[str]) -> tuple[list[dict], list[str], Decimal]:
+    """Uma chamada paga por nome, ou duas se a resposta for bloqueada por cópia.
+
+    Para ao passar do teto, sem perder o que já foi pago. O último valor é o gasto com falhas.
+    """
     extrator = ExtratorLlm(criar_provedor(Settings()))
     respostas: list[dict] = []
     falhas: list[str] = []
+    perdido = Decimal(0)
 
     def chamar(nome: str) -> dict:
-        r = extrator.extrair(TODOS[nome].gerar())
+        pdf = TODOS[nome].gerar()
+        r = extrator.extrair(pdf)
+        resposta = json.loads(r.payload_bruto)
+        if nome in CASOS_PUBLICOS:
+            resposta = encurtar_citacoes(resposta, extrair_texto(pdf))
         return {"caso": nome, "modelo": r.modelo, "custo_usd": str(r.custo_usd),
-                "tentativas": r.tentativas,
-                "resposta": json.loads(r.payload_bruto)}
+                "tentativas": r.tentativas, "resposta": resposta}
 
     with ThreadPoolExecutor(SIMULTANEAS) as fila:
         for i in range(0, len(nomes), SIMULTANEAS):
-            if sum(Decimal(r["custo_usd"]) for r in respostas) >= TETO_USD:
+            if custo_das(respostas) + perdido >= TETO_USD:
                 falhas.append(f"parou no teto de US$ {TETO_USD}")
                 break
             lote = nomes[i:i + SIMULTANEAS]
@@ -252,7 +284,12 @@ def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
                     respostas.append(futuro.result())
                 except Exception as erro:  # a próxima chamada ainda pode dar certo
                     falhas.append(f"{nome}: {type(erro).__name__}: {erro}")
-    return respostas, falhas
+                    perdido += getattr(erro, "custo_usd", Decimal(0))
+    return respostas, falhas, perdido
+
+
+def custo_das(respostas: list[dict]) -> Decimal:
+    return sum((Decimal(r["custo_usd"]) for r in respostas), Decimal(0))
 
 
 def main(argumentos: list[str]) -> int:
@@ -269,22 +306,26 @@ def main(argumentos: list[str]) -> int:
         return 0
     if not 1 <= a.chamadas <= 18:
         p.error("--chamadas vai de 1 a 18")
+    publicos = set(a.casos) & set(CASOS_PUBLICOS)
+    if publicos and publicos != set(a.casos):
+        p.error("meça os casos públicos separados dos outros: eles são gravados em outra pasta")
     nomes = [a.casos[i % len(a.casos)] for i in range(a.chamadas)]
     for nome in nomes:
         TODOS[nome].gerar()  # modelo público que falta aparece aqui, antes de pagar
-    respostas, falhas = medir(nomes)
+    respostas, falhas, perdido = medir(nomes)
     if respostas:
         agora = datetime.now(UTC)
-        pasta = PASTA_PUBLICOS if set(nomes) & set(CASOS_PUBLICOS) else PASTA
+        pasta = PASTA_PUBLICOS if publicos else PASTA
         pasta.mkdir(exist_ok=True)
         arquivo = pasta / f"{agora:%Y-%m-%d-%H%M%S}.json"
         arquivo.write_text(json.dumps({
             "medido_em": agora.isoformat(timespec="seconds"),
-            "versao_do_pedido": versao_do_pedido(), "respostas": respostas,
+            "versao_do_pedido": versao_do_pedido(),
+            "custo_das_falhas_usd": str(perdido), "respostas": respostas,
         }, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
         print(relatorio(respostas))
         print(f"\ngravado em {arquivo}")
-        print(f"custo: US$ {sum(Decimal(r['custo_usd']) for r in respostas)}")
+    print(f"custo: US$ {custo_das(respostas) + perdido}, sendo {perdido} em falhas")
     print("\n".join(f"FALHOU {f}" for f in falhas))
     return int(bool(falhas))
 

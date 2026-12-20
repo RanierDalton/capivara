@@ -4,6 +4,7 @@ Prompt, esquema, validação e limites são comuns e ficam no extrator. Cada pro
 traduz a chamada e a resposta da própria API.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -23,6 +24,8 @@ class PdfGrandeDemais(Exception):
 
 class FalhaDeExtracao(Exception):
     """Não houve extração utilizável. A mensagem nunca traz conteúdo do contrato."""
+
+    custo_usd = Decimal(0)  # o que já tinha sido gasto quando falhou
 
 
 class ExtracaoRecusada(FalhaDeExtracao):
@@ -64,6 +67,10 @@ class LlmProvider(Protocol):
     ) -> RespostaLlm:
         """Faz uma chamada. Falha da API sai sempre como `ProvedorIndisponivel`."""
         ...
+
+
+def custo_total(respostas: Sequence[RespostaLlm]) -> Decimal:
+    return sum((r.custo_usd for r in respostas), Decimal(0))
 
 
 def custo(precos: dict[str, Preco], modelo: str, entrada: int, saida: int) -> Decimal:
