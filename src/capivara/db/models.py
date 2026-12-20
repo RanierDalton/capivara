@@ -1,4 +1,4 @@
-"""As dez tabelas da Fase 0 (spec §10).
+"""As onze tabelas da Fase 0 (spec §10).
 
 Colunas `LargeBinary` guardam conteúdo cifrado com a DEK do contrato (D15).
 As colunas `score_*` guardam risco: 0 é limpo, 100 é o pior caso (D1).
@@ -133,6 +133,20 @@ class ValidacaoCadastral(Base):
     situacao: Mapped[str] = mapped_column(SituacaoCadastral)
     data_consulta: Mapped[Momento]  # pode ser anterior a `criado_em`: a resposta tem cache
     resultado_bruto: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())
+
+
+class ConsultaDeSancoes(Base):
+    """Uma linha por consulta, e não por sanção: "nada encontrado" também é um resultado (D40)."""
+
+    __tablename__ = "sancoes"
+
+    id: Mapped[ChavePrimaria]
+    parte_id: Mapped[UUID] = fk("partes")
+    cnpj: Mapped[str | None]  # o consultado; só vale para a parte enquanto for o dela
+    data_consulta: Mapped[Momento]
+    registros: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    falha: Mapped[str | None]  # preenchida: a consulta ficou incompleta
     criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())
 
 

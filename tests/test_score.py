@@ -1,16 +1,18 @@
 """Score de risco: 0 é limpo, 100 é o pior (D1)."""
 
 import itertools
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 
 import pytest
 import yaml
 from pydantic import ValidationError
 
+from capivara.adapters.transparencia import ConsultaSancoes
 from capivara.llm.esquema import CampoExtraidoLLM, ClausulaAvaliada, TipoClausula
 from capivara.servicos.score import calcular, carregar_config, classificar
 from capivara.servicos.validacao import ResultadoValidacao
+from tests.fakes import sancao
 
 CAMINHO = Path("config/score_nda.yaml")
 CFG = carregar_config(CAMINHO)
@@ -37,10 +39,14 @@ def campos(multa_tem_teto="true") -> list[CampoExtraidoLLM]:
                              pagina=1)]
 
 
-def score(validacoes=None, clausulas_=None, campos_=None, cfg=CFG):
+def consulta(*registros, falha=None) -> ConsultaSancoes:
+    return ConsultaSancoes(AGORA, registros, falha)
+
+
+def score(validacoes=None, clausulas_=None, campos_=None, cfg=CFG, sancoes=()):
     return calcular(
         [val()] if validacoes is None else validacoes, clausulas_ or clausulas(),
-        campos_ or campos(), cfg,
+        campos_ or campos(), cfg, sancoes,
     )
 
 
@@ -175,6 +181,74 @@ def test_so_o_critico_bloqueia():
     assert (ruim.faixa, ruim.bloqueio_critico) == ("critico", True)
 
 
+# --- sanções (D40) ---
+
+ANTIGA = {"inicio": date(2015, 1, 1), "fim": date(2017, 1, 1)}
+RECENTE = {"inicio": date(2022, 1, 1), "fim": date(2025, 1, 1)}
+
+
+@pytest.mark.parametrize("registros, risco, regra", [
+    ([sancao()], 60, "sancao_vigente"),
+    ([sancao(cadastro="cnep")], 80, "sancao_vigente"),
+    ([sancao(**RECENTE)], 60, "sancao_encerrada"),
+    ([sancao(**ANTIGA)], 30, "sancao_encerrada_antiga"),
+    ([sancao(cadastro="cnep", **ANTIGA)], 40, "sancao_encerrada_antiga"),
+    # Vários registros do mesmo cadastro contam uma vez, pelo mais grave, em qualquer ordem.
+    ([sancao(**ANTIGA), sancao(), sancao(**RECENTE)], 60, "sancao_vigente"),
+    ([sancao(), sancao(cadastro="cnep")], 100, "sancao_vigente"),
+])
+def test_pontos_por_sancao(registros, risco, regra):
+    s = score(sancoes=[consulta(*registros)])
+    assert s.risco_sancoes == risco and s.breakdown[0].regra == regra
+    assert sum(p.pontos for p in s.breakdown if p.dimensao == "sancoes") == risco
+    assert s.dimensoes_ausentes == ["judicial"]
+
+
+@pytest.mark.parametrize("fim, regra", [
+    (None, "sancao_vigente"),
+    (date(2026, 12, 18), "sancao_vigente"),  # o último dia ainda vale
+    (date(2026, 12, 17), "sancao_encerrada"),
+    (date(2021, 12, 18), "sancao_encerrada"),  # cinco anos exatos
+    (date(2021, 12, 17), "sancao_encerrada_antiga"),
+    (date(2020, 2, 29), "sancao_encerrada_antiga"),
+])
+def test_fronteiras_do_fim_da_sancao(fim, regra):
+    assert score(sancoes=[consulta(sancao(fim=fim))]).breakdown[0].regra == regra
+
+
+def test_sancao_vigente_leva_a_faixa_alta_mesmo_com_o_resto_limpo():
+    s = score(sancoes=[consulta(sancao())])
+    assert (s.risco_composto, s.faixa, s.faixa_minima_por) == (21.43, "alto", "sancao_vigente")
+    assert s.pesos_usados == {"cadastral": 0.2143, "contratual": 0.4286, "sancoes": 0.3571}
+    encerrada = score(sancoes=[consulta(sancao(**RECENTE))])
+    assert (encerrada.faixa, encerrada.faixa_minima_por) == ("baixo", None)
+
+
+def test_consulta_de_sancoes_nunca_reduz_a_nota():
+    for ausentes in ([], ["foro"], ["vigencia", "rescisao"], list(TipoClausula)):
+        sem = score(clausulas_=clausulas(ausentes))
+        for c in (consulta(), consulta(sancao(**ANTIGA)), consulta(falha="CNEP: erro 500")):
+            assert score(clausulas_=clausulas(ausentes), sancoes=[c]).risco_composto >= sem.risco_composto
+    limpa = score(clausulas_=clausulas(list(TipoClausula)), sancoes=[consulta()])
+    assert (limpa.risco_sancoes, limpa.faixa) == (0, "alto")
+    assert "sancoes" not in limpa.pesos_usados and limpa.dimensoes_ausentes == ["judicial"]
+
+
+def test_falha_na_consulta_de_sancoes_custa_pontos_e_nao_esconde_o_que_achou():
+    s = score(sancoes=[consulta(falha="CEIS: tempo esgotado")])
+    assert (s.risco_sancoes, s.faixa, s.faixa_minima_por) == (25, "baixo", None)
+    assert "CEIS: tempo esgotado" in s.breakdown[0].fator and "2026-12-18T12:00" in s.breakdown[0].fator
+    parcial = score(sancoes=[consulta(sancao(), falha="CNEP: erro 500")])
+    assert (parcial.risco_sancoes, parcial.faixa) == (85, "alto")
+
+
+def test_sancoes_de_varias_partes_vale_a_pior_e_parte_sem_consulta_nao_conta():
+    s = score([val(), val()], sancoes=[consulta(sancao(**ANTIGA)), consulta(sancao()), None])
+    assert s.risco_sancoes == 60
+    assert [(p.parte, p.pontos) for p in s.breakdown] == [(0, 30), (1, 60)]
+    assert score(sancoes=[None]).dimensoes_ausentes == ["judicial", "sancoes"]
+
+
 # --- auditoria ---
 
 
@@ -220,7 +294,7 @@ def test_texto_livre_e_ordem_do_modelo_nao_mudam_o_score():
 
 def test_score_leva_versao_e_hash_do_config():
     s = score()
-    assert s.versao_modelo_score == "fase0.1"
+    assert s.versao_modelo_score == "fase0.2"
     assert s.hash_config_score == CFG.hash and len(CFG.hash) == 64
 
 
@@ -243,6 +317,7 @@ def test_hash_muda_com_o_conteudo_e_nao_com_a_quebra_de_linha(tmp_path):
     lambda d: d["cadastral"].update(cep_divergente=-15),
     lambda d: d["cadastral"].update(cep_divergnte=15),
     lambda d: d["pesos"].update(contratual=0),
+    lambda d: d["sancoes"]["registro"].pop("cnep"),
     lambda d: d["faixas"].update(medio_a_partir_de=70),
     lambda d: d["faixa_minima"].update(cnpj_irregullar="alto"),
     lambda d: d["faixa_minima"].update(cnpj_irregular="altissimo"),

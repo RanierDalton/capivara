@@ -48,7 +48,7 @@ Outras decisões:
 - **Erros não repetem o CPF recebido**, porque mensagem de exceção vai para log.
 - **Em texto livre, na dúvida mascara.** `mascarar_cpf_em_texto` aceita CPF sem pontuação e partido por quebra de linha. Um telefone de 11 dígitos também é mascarado, e esse é o erro mais barato dos dois.
 
-**O que sobra depois do expurgo.** Ficam as linhas de auditoria, ilegíveis, e os scores, que só têm números e nomes de regra. Saem nome, CNPJ, máscara, hash, pseudônimo, papel no contrato, resposta da BrasilAPI e alertas. O pseudônimo sai porque, para quem tem o pepper, ele ainda aponta para a pessoa. O preço é perder o histórico daquela parte neste contrato.
+**O que sobra depois do expurgo.** Ficam as linhas de auditoria, ilegíveis, e os scores, que só têm números e nomes de regra. Saem nome, CNPJ, máscara, hash, pseudônimo, papel no contrato, resposta da BrasilAPI, sanções encontradas e alertas. O pseudônimo sai porque, para quem tem o pepper, ele ainda aponta para a pessoa. O preço é perder o histórico daquela parte neste contrato.
 
 **Provar, e não supor.** `tests/test_privacidade.py` despeja o banco inteiro e procura nomes, valores e CPFs. Também abre cada coluna binária com a chave do contrato: se algo tivesse sido gravado sem cifrar, a leitura falharia.
 

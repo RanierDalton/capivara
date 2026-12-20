@@ -17,7 +17,7 @@ from capivara.servicos.pipeline import receber
 from capivara.servicos.revisao import (
     ContratoNaoRevisavel, ItemInvalido, ItemRevisao, RevisaoIncompleta, revisar,
 )
-from tests.fakes import FakeCadastral, deps_de_teste
+from tests.fakes import FakeCadastral, FakeSancoes, deps_de_teste, sancao
 from tests.fixtures import extracoes
 from tests.fixtures import gerar_ndas as ndas
 from tests.test_api import cliente_de, enviar
@@ -296,6 +296,39 @@ def test_documento_digitado_errado_e_recusado(abrir_sessao):
         revisar_parte(deps, cid, veredito="corrigido", valor_novo="99777555000102")
     assert "99777555" not in str(erro.value)
     assert contrato(deps, cid).status == "aguardando_revisao"
+
+
+def test_revisao_reusa_as_sancoes_e_so_consulta_o_documento_corrigido(abrir_sessao):
+    deps, _ = com_cnpj_trocado(abrir_sessao)
+    deps = replace(deps, sancoes=FakeSancoes({BB: [sancao(BB)]}))
+    cid = analisar(deps)
+    assert scores(deps, cid)[0].score_sancoes == 60
+    deps.sancoes.consultas.clear()
+    score = revisar_parte(deps, cid, veredito="corrigido", valor_novo=BETA)
+    assert deps.sancoes.consultas == [BETA]
+    assert (score.risco_sancoes, score.faixa_minima_por) == (0, None)
+    with cliente_de(deps) as c:
+        saida = c.get(f"/contratos/{cid}").json()["partes"]
+    assert [p["sancoes"]["registros"] for p in saida] == [[], []]
+
+
+@pytest.mark.parametrize("novo", ["123.456.789-09", None, BETA])
+def test_sancao_do_documento_antigo_nao_fica_com_a_parte(abrir_sessao, novo):
+    deps, _ = com_cnpj_trocado(abrir_sessao)
+    cid = analisar(replace(deps, sancoes=FakeSancoes({BB: [sancao(BB)]})))
+    # Sem cliente agora: a parte fica sem consulta, e não com a consulta do CNPJ errado.
+    score = revisar_parte(deps, cid, veredito="corrigido", valor_novo=novo)
+    assert score.risco_sancoes == 0  # só a primeira parte, limpa
+    with cliente_de(deps) as c:
+        assert c.get(f"/contratos/{cid}").json()["partes"][1]["sancoes"] is None
+
+
+def test_confirmar_tudo_repete_o_score_com_sancoes(deps):
+    deps = replace(deps, sancoes=FakeSancoes({BETA: [sancao()]}, falha="CNEP: erro 500"))
+    cid = analisar(deps)
+    revisar_tudo(deps, cid)
+    antes, depois = scores(deps, cid)
+    assert antes.score_sancoes == 85 and depois.breakdown == antes.breakdown
 
 
 # --- entradas recusadas ---

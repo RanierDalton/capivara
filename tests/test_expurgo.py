@@ -10,7 +10,7 @@ from capivara.crypto.envelope import FalhaDeDecifracao, desembrulhar
 from capivara.db.models import Alerta, AnaliseClausula, CampoExtraido, Parte, Revisao, ScoreRisco
 from capivara.servicos.expurgo import ArquivoNaoApagado, ContratoInexistente, expurgar
 from capivara.servicos.pipeline import processar, receber
-from tests.fakes import deps_de_teste
+from tests.fakes import FakeSancoes, deps_de_teste, sancao
 from tests.fixtures import gerar_ndas as ndas
 from tests.test_api import cliente_de, enviar
 from tests.test_pipeline import analisar, com_pessoa_fisica, contrato, ler
@@ -63,6 +63,15 @@ def test_nada_que_identifique_as_partes_sobra(revisado):
     assert [m for m in marcas if m in depois] == []
     assert "SAO PAULO" not in depois  # resposta da BrasilAPI
     assert ler(deps, Alerta, cid) == []
+
+
+def test_expurgo_limpa_as_sancoes(deps):
+    deps = replace(deps, sancoes=FakeSancoes({"99777555000101": [sancao()]}))
+    cid = analisar(deps)
+    assert "Prefeitura Fictícia" in despejo(deps)
+    expurgar(cid, deps)
+    depois = despejo(deps)
+    assert "Prefeitura Fictícia" not in depois and "99777555000101" not in depois
 
 
 def test_trilha_de_auditoria_e_scores_permanecem(revisado):

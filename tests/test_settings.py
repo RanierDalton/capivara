@@ -8,7 +8,7 @@ def test_le_do_ambiente(monkeypatch):
 
 def test_segredos_nao_vazam_no_repr(monkeypatch):
     for nome in ("CAPIVARA_KEK", "CPF_PEPPER", "ANTHROPIC_API_KEY", "GEMINI_API_KEY",
-                 "BLOB_SECRET_KEY"):
+                 "PORTAL_TRANSPARENCIA_API_KEY", "BLOB_SECRET_KEY"):
         monkeypatch.setenv(nome, "valor-secreto")
     monkeypatch.setenv("DATABASE_URL", "postgresql+psycopg://u:valor-secreto@h/db")
     assert "valor-secreto" not in repr(Settings(_env_file=None))

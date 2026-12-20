@@ -1,5 +1,6 @@
 """Formato das respostas. Todo texto que sai daqui passa pela máscara de CPF (D15)."""
 
+from dataclasses import asdict
 from datetime import date, datetime
 from typing import Any
 from uuid import UUID
@@ -9,9 +10,11 @@ from pydantic import BaseModel
 from capivara.crypto.envelope import decifrar_texto
 from capivara.crypto.pii import mascarar_cpf_em_texto
 from capivara.db.models import (
-    Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco, ValidacaoCadastral,
+    Alerta, AnaliseClausula, CampoExtraido, ConsultaDeSancoes, Contrato, Parte, ScoreRisco,
+    ValidacaoCadastral,
 )
 from capivara.servicos.revisao import ItemRevisao, Motivo, pendencia, valor_vigente
+from capivara.servicos.sancoes import da_linha, dia_da_consulta, vigente
 
 AVISO = (
     "Triagem automatizada: aponta pontos de atenção e não substitui avaliação jurídica."  # D10
@@ -43,6 +46,35 @@ class ValidacaoSaida(BaseModel):
     detalhes: dict[str, Any]
 
 
+class SancaoSaida(BaseModel):
+    cadastro: str
+    cnpj: str
+    tipo: str
+    orgao: str
+    inicio: date | None
+    fim: date | None
+    link: str | None
+    vigente: bool  # no dia da consulta
+
+
+class SancoesSaida(BaseModel):
+    """Lista vazia só significa "nada encontrado" se `falha` for nula. Não é certidão negativa."""
+
+    data_consulta: datetime
+    registros: list[SancaoSaida]
+    falha: str | None
+
+    @classmethod
+    def de(cls, linha: ConsultaDeSancoes) -> "SancoesSaida":
+        consulta = da_linha(linha)
+        dia = dia_da_consulta(consulta)
+        return cls(
+            data_consulta=consulta.consultado_em, falha=consulta.falha,
+            registros=[SancaoSaida(**asdict(r), vigente=vigente(r, dia))
+                       for r in consulta.registros],
+        )
+
+
 class ParteSaida(BaseModel):
     id: UUID
     tipo_pessoa: str
@@ -55,6 +87,7 @@ class ParteSaida(BaseModel):
     revisado_por_humano: bool
     pendencia: Motivo | None
     validacao: ValidacaoSaida | None
+    sancoes: SancoesSaida | None  # nula: não consultada
 
 
 class CampoSaida(BaseModel):
@@ -144,7 +177,8 @@ class ContratoSaida(BaseModel):
 
 
 def montar_contrato(
-    c: Contrato, partes: list[tuple[Parte, ValidacaoCadastral | None]],
+    c: Contrato,
+    partes: list[tuple[Parte, ValidacaoCadastral | None, ConsultaDeSancoes | None]],
     campos: list[CampoExtraido], clausulas: list[AnaliseClausula], score: ScoreRisco | None,
     alertas: list[Alerta], dek: bytes | None,
 ) -> ContratoSaida:
@@ -168,8 +202,9 @@ def montar_contrato(
                     fonte=v.fonte, situacao=v.situacao, data_consulta=v.data_consulta,
                     detalhes=v.resultado_bruto,
                 ),
+                sancoes=x and SancoesSaida.de(x),
             )
-            for p, v in partes
+            for p, v, x in partes
         ],
         campos=[
             CampoSaida(

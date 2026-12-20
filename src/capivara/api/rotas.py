@@ -25,7 +25,7 @@ from capivara.servicos.expurgo import ArquivoNaoApagado, expurgar
 from capivara.servicos.pipeline import Deps, processar, receber
 from capivara.servicos.revisao import (
     ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta,
-    partes_com_validacao, revisar,
+    partes_com_consultas, revisar,
 )
 from capivara.servicos.texto import PdfInvalido
 
@@ -139,7 +139,7 @@ def consultar_contrato(contrato_id: UUID, deps: DepsDaApp) -> ContratoSaida:
             ))
 
         return montar_contrato(
-            c, partes_com_validacao(s, contrato_id),
+            c, partes_com_consultas(s, contrato_id),
             campos=do_contrato(CampoExtraido, CampoExtraido.campo),
             clausulas=do_contrato(AnaliseClausula, AnaliseClausula.clausula_tipo),
             score=_score_atual(s, contrato_id),

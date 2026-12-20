@@ -10,6 +10,7 @@ from pydantic import SecretStr
 from capivara.adapters.blob import BlobNaoEncontrado
 from capivara.adapters.brasilapi import CadastroIndisponivel, RespostaCep, RespostaCnpj
 from capivara.adapters.extrator import ResultadoExtracao
+from capivara.adapters.transparencia import ConsultaSancoes, Sancao
 from capivara.crypto.keys import EnvKeyProvider
 from capivara.llm.esquema import ExtracaoNDA
 from capivara.llm.provedor import Limites
@@ -74,6 +75,27 @@ class FakeCadastral:
         if resposta is None:
             raise CadastroIndisponivel("sem resposta no teste")
         return resposta
+
+
+class FakeSancoes:
+    """Devolve, por CNPJ, os registros dados. CNPJ que não está no dicionário não tem sanção."""
+
+    def __init__(self, registros: dict[str, list[Sancao]] | None = None,
+                 falha: str | None = None) -> None:
+        self._registros, self._falha = registros or {}, falha
+        self.consultas: list[str] = []
+
+    def consultar(self, cnpj: str) -> ConsultaSancoes:
+        self.consultas.append(cnpj)
+        return ConsultaSancoes(datetime(2026, 12, 18, 15, tzinfo=UTC),
+                               tuple(self._registros.get(cnpj, ())), self._falha)
+
+
+def sancao(cnpj: str = "99777555000101", **troca) -> Sancao:
+    return Sancao(**{
+        "cadastro": "ceis", "cnpj": cnpj, "tipo": "Impedimento", "orgao": "Prefeitura Fictícia",
+        "inicio": date(2026, 1, 10), "fim": date(2028, 1, 10), "link": "https://exemplo.invalid/do",
+    } | troca)
 
 
 def resultado_da_extracao(dados: dict) -> ResultadoExtracao:

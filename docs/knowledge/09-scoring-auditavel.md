@@ -18,17 +18,21 @@
 
 **O LLM extrai, a regra pontua.** O modelo diz se a cláusula existe. Quanto custa a falta dela está em `config/score_nda.yaml`.
 
-**O texto livre do modelo fica de fora** (`src/capivara/servicos/score.py:222`). No teste real, a mesma cláusula de rescisão recebeu alerta em dois de cinco contratos. Se isso pontuasse, contratos iguais teriam notas diferentes.
+**O texto livre do modelo fica de fora** (`src/capivara/servicos/score.py:281`). No teste real, a mesma cláusula de rescisão recebeu alerta em dois de cinco contratos. Se isso pontuasse, contratos iguais teriam notas diferentes.
 
-**O breakdown sempre fecha a conta.** Quando um teto corta a soma, entra uma linha negativa (`src/capivara/servicos/score.py:181`). Somar as linhas da dimensão dá exatamente o risco mostrado, e há um teste para isso.
+**O breakdown sempre fecha a conta.** Quando um teto corta a soma, entra uma linha negativa (`src/capivara/servicos/score.py:216`). Somar as linhas da dimensão dá exatamente o risco mostrado, e há um teste para isso.
 
-**Vale a pior parte, não a soma** (`src/capivara/servicos/score.py:142`). Com soma, um contrato de cinco empresas pareceria mais arriscado só por ter cinco empresas.
+**Vale a pior parte, não a soma** (`src/capivara/servicos/score.py:162`). Com soma, um contrato de cinco empresas pareceria mais arriscado só por ter cinco empresas.
 
 **Pesos renormalizados.** Faltam as dimensões judicial e de sanções. Contá-las como zero diria "sem processos", quando a verdade é "não verificado". Os pesos são divididos só entre as dimensões presentes, e as ausentes são listadas.
 
-**Cada score leva a versão e o hash das regras** (`src/capivara/servicos/score.py:111`). Mudou o arquivo, mudou o hash. Assim dá para saber com quais regras um score antigo foi calculado.
+**Uma dimensão limpa não pode baixar a nota** (`src/capivara/servicos/score.py:174`). Quando as sanções entraram, a média simples passou a diluir as outras: um contrato sem nenhuma cláusula cairia de 67 para 43 só por a empresa não estar numa lista de punidos. A consulta de sanções só entra na média se aumentar a nota, e `pesos_usados` mostra se ela entrou.
 
-**Erro no arquivo impede o cálculo.** Uma chave digitada errada ou uma cláusula sem pontos falha ao carregar (`src/capivara/servicos/score.py:27`). Ignorar em silêncio tiraria uma regra do ar sem ninguém notar.
+**Um fato, uma linha** (`src/capivara/servicos/score.py:253`). O mesmo processo costuma gerar vários registros no CEIS. Cada cadastro cobra uma vez, pela sanção mais grave, e o fator diz quantos registros havia.
+
+**Cada score leva a versão e o hash das regras** (`src/capivara/servicos/score.py:130`). Mudou o arquivo, mudou o hash. Assim dá para saber com quais regras um score antigo foi calculado.
+
+**Erro no arquivo impede o cálculo.** Uma chave digitada errada ou uma cláusula sem pontos falha ao carregar (`src/capivara/servicos/score.py:29`). Ignorar em silêncio tiraria uma regra do ar sem ninguém notar.
 
 ## Alternativas e por que não
 
@@ -49,7 +53,7 @@
 
 ## Armadilhas do dia a dia
 
-- **Ponto flutuante na fronteira.** Com as duas dimensões em 60, a média pode dar 60,00000000000001 e cair em "alto". O valor é arredondado antes de classificar (`src/capivara/servicos/score.py:150`).
+- **Ponto flutuante na fronteira.** Com as duas dimensões em 60, a média pode dar 60,00000000000001 e cair em "alto". O valor é arredondado antes de classificar (`src/capivara/servicos/score.py:209`).
 - **O hash muda sem a regra mudar.** O Git no Windows pode trocar as quebras de linha do arquivo. Por isso elas são igualadas antes do hash.
 - **Dado ausente que melhora a nota.** "Não consegui verificar" precisa custar algo, senão a falha vira vantagem.
 - **Comparar scores de versões diferentes.** O número parece o mesmo tipo de coisa, e não é. O mesmo vale entre um contrato com empresa e outro só com pessoas físicas.

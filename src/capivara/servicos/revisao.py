@@ -14,9 +14,11 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
+from capivara.adapters.transparencia import ConsultaSancoes
 from capivara.crypto.envelope import cifrar_texto, decifrar_texto, desembrulhar
 from capivara.db.models import (
-    Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, Revisao, ValidacaoCadastral,
+    Alerta, AnaliseClausula, CampoExtraido, ConsultaDeSancoes, Contrato, Parte, Revisao,
+    ValidacaoCadastral,
 )
 from capivara.llm.esquema import (
     CampoExtraidoLLM, ClausulaAvaliada, ExtracaoNDA, ParteExtraida, TipoCampo,
@@ -24,6 +26,7 @@ from capivara.llm.esquema import (
 from capivara.servicos.alertas import derivar_alertas
 from capivara.servicos.conferencia import formato_valido
 from capivara.servicos.pipeline import Deps, identidade, linha_de_score, linha_de_validacao
+from capivara.servicos.sancoes import consultar_sancoes, da_linha, para_linha
 from capivara.servicos.score import Score, calcular
 from capivara.servicos.validacao import (
     ResultadoValidacao, cnpj_valido, cpf_valido, normalizar_documento, validar_parte,
@@ -146,7 +149,9 @@ def revisar(
     return score
 
 
-PartesNovas = dict[UUID, tuple[ParteExtraida, ResultadoValidacao | None]]
+PartesNovas = dict[
+    UUID, tuple[ParteExtraida, ResultadoValidacao | None, tuple[str, ConsultaSancoes] | None]
+]
 
 
 def _consultar_partes(
@@ -169,7 +174,10 @@ def _consultar_partes(
         id_: _com_documento(original.partes[ordem], corrigidas[id_], f"parte_{ordem + 1}")
         for id_, ordem in ordens.items()
     }
-    return {id_: (p, validar_parte(p, deps.cadastro)) for id_, p in novas.items()}
+    return {
+        id_: (p, validar_parte(p, deps.cadastro), consultar_sancoes(p, deps.sancoes))
+        for id_, p in novas.items()
+    }
 
 
 def _com_documento(parte: ParteExtraida, documento: str | None, nome: str) -> ParteExtraida:
@@ -229,13 +237,15 @@ def _corrigir(objeto: CampoExtraido | AnaliseClausula, valor: str | None, dek: b
 
 def _trocar_documento(
     s: Session, parte: Parte, nova: ParteExtraida, validacao: ResultadoValidacao | None,
-    dek: bytes, pepper: bytes,
+    sancoes: tuple[str, ConsultaSancoes] | None, dek: bytes, pepper: bytes,
 ) -> None:
     """O documento antigo fica em `revisoes` e, como o modelo o leu, em `payload_llm`."""
     for coluna, valor in identidade(nova, lambda t: t and cifrar_texto(t, dek), pepper).items():
         setattr(parte, coluna, valor)
     if validacao is not None:
         s.add(linha_de_validacao(parte.id, validacao))
+    if sancoes is not None:
+        s.add(para_linha(parte.id, *sancoes))
 
 
 def _valor(objeto: Objeto, dek: bytes) -> str | None:
@@ -257,9 +267,9 @@ def _recalcular(
     s: Session, contrato_id: UUID, campos: list[CampoExtraidoLLM],
     clausulas: list[AnaliseClausula], deps: Deps,
 ) -> Score:
-    partes = partes_com_validacao(s, contrato_id)
+    partes = partes_com_consultas(s, contrato_id)
     score = calcular(
-        [v and _validacao(v) for _, v in partes],
+        [v and _validacao(v) for _, v, _ in partes],
         [
             ClausulaAvaliada(
                 clausula_tipo=c.clausula_tipo, presente=c.presente_corrigido or c.presente,
@@ -267,26 +277,30 @@ def _recalcular(
             )
             for c in clausulas
         ],
-        campos, deps.config_score,
+        campos, deps.config_score, sancoes=[c and da_linha(c) for _, _, c in partes],
     )
     i = score.parte_determinante
     s.add(linha_de_score(contrato_id, None if i is None else partes[i][0].id, score))
     return score
 
 
-def partes_com_validacao(
+def partes_com_consultas(
     s: Session, contrato_id: UUID
-) -> list[tuple[Parte, ValidacaoCadastral | None]]:
-    """As partes na ordem da extração, cada uma com a validação do documento atual."""
-    V = ValidacaoCadastral
+) -> list[tuple[Parte, ValidacaoCadastral | None, ConsultaDeSancoes | None]]:
+    """As partes na ordem da extração, cada uma com as consultas do documento atual."""
+    V, C = ValidacaoCadastral, ConsultaDeSancoes
     atual = aliased(V, sa.select(V).ext(distinct_on(V.parte_id))
                     .order_by(V.parte_id, V.criado_em.desc()).subquery())
+    # Pelo CNPJ: a consulta do documento antigo fica gravada, mas não é desta parte.
+    sancoes = aliased(C, sa.select(C).ext(distinct_on(C.parte_id, C.cnpj))
+                      .order_by(C.parte_id, C.cnpj, C.criado_em.desc()).subquery())
     linhas = s.execute(
-        sa.select(Parte, atual).outerjoin(atual, atual.parte_id == Parte.id)
+        sa.select(Parte, atual, sancoes).outerjoin(atual, atual.parte_id == Parte.id)
+        .outerjoin(sancoes, (sancoes.parte_id == Parte.id) & (sancoes.cnpj == Parte.cnpj))
         .where(Parte.contrato_id == contrato_id).order_by(Parte.ordem)
     )
     # Documento corrigido para "não consta": a validação antiga era de outro documento.
-    return [(p, v if p.parte_ref else None) for p, v in linhas]
+    return [(p, v if p.parte_ref else None, c) for p, v, c in linhas]
 
 
 def _validacao(v: ValidacaoCadastral) -> ResultadoValidacao:

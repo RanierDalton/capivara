@@ -19,7 +19,7 @@ Um LLM lê contratos bem, mas pode inventar. Aqui, nada do que ele diz é aceito
 5. **O conteúdo fica cifrado**, com uma chave por contrato. Apagar o contrato destrói a chave.
 
 ```
-PDF → texto → LLM → citação e valor conferidos → CNPJ na BrasilAPI → score → revisão humana
+PDF → texto → LLM → citação e valor conferidos → CNPJ na BrasilAPI e no CEIS/CNEP → score → revisão humana
 ```
 
 ## Como rodar
@@ -57,6 +57,16 @@ uv run uvicorn capivara.main:app --port 8765
 Abra `http://127.0.0.1:8765` para enviar e revisar contratos. A documentação da API fica em `/docs`.
 
 > **Camada gratuita do Gemini:** o Google pode usar e revisar o que for enviado. Use só NDAs fictícios. Contrato real exige a camada paga.
+
+### Sanções no CEIS e no CNEP (opcional)
+
+Sem chave, o score diz que sanções não foram avaliadas. Para consultá-las, peça a chave gratuita no [cadastro da API do Portal da Transparência](https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email) e coloque-a em `PORTAL_TRANSPARENCIA_API_KEY`, no `.env`. Antes do primeiro uso, confira se a API responde como os testes supõem. É grátis e leva poucos segundos:
+
+```powershell
+uv run python -m tests.verificar_sancoes
+```
+
+Só CNPJ é consultado. Sanção em vigor leva a faixa a pelo menos "alto", e uma consulta limpa nunca baixa a nota. "Nada encontrado" não é certidão negativa, e essas sanções tratam de contratos com o poder público, não de contratos entre empresas.
 
 ### Ver a tela sem chave de API
 
@@ -100,7 +110,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 uv run pytest
 ```
 
-Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Nove testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
+Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Doze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
 
 ```powershell
 uv run pytest -m "not integracao"
@@ -168,7 +178,8 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 
 ## O que a Fase 0 não faz
 
-- Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.
+- Não consulta processos judiciais. O score declara essa dimensão como ausente.
+- Sanções no CEIS e no CNEP só são consultadas com a chave do Portal da Transparência, e só para CNPJ.
 - CPF tem só o dígito verificador conferido, porque não há fonte pública que o confirme.
 - Não lê PDF digitalizado (sem OCR). Ele termina em erro, antes de gastar com o modelo.
 - Só NDA, e nenhum alerta é enviado: eles ficam gravados.
@@ -179,6 +190,8 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
 - **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
+- **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.
+- **Sanção não é consultada de novo sozinha.** A revisão reusa a consulta da análise, e só um CNPJ corrigido volta ao Portal.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.

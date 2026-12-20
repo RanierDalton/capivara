@@ -60,7 +60,7 @@ def test_score_traz_breakdown_e_aviso(cliente):
     score = cliente.get(f"{local}/score").json()
     assert score["risco_composto"] == 6.67
     assert score["penalidades"][0]["pontos"] == 20
-    assert score["versao_modelo_score"] == "fase0.1" and len(score["hash_config_score"]) == 64
+    assert score["versao_modelo_score"] == "fase0.2" and len(score["hash_config_score"]) == 64
     assert "não substitui" in score["aviso"]
     assert cliente.get(local).json()["score"] == score
 

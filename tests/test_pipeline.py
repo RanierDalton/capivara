@@ -9,11 +9,12 @@ import sqlalchemy as sa
 
 from capivara.crypto.envelope import decifrar, decifrar_texto, desembrulhar
 from capivara.db.models import (
-    Alerta, AnaliseClausula, CampoExtraido, Contrato, Parte, ScoreRisco, ValidacaoCadastral,
+    Alerta, AnaliseClausula, CampoExtraido, ConsultaDeSancoes, Contrato, Parte, ScoreRisco,
+    ValidacaoCadastral,
 )
 from capivara.llm.provedor import ProvedorIndisponivel
 from capivara.servicos.pipeline import encerrar_interrompidos, processar, receber
-from tests.fakes import FakeCadastral, deps_de_teste
+from tests.fakes import FakeCadastral, FakeSancoes, deps_de_teste, sancao
 from tests.fixtures import extracoes
 from tests.fixtures import gerar_ndas as ndas
 
@@ -230,6 +231,40 @@ def test_brasilapi_fora_do_ar_nao_impede_a_analise(deps):
     cid = analisar(deps)
     assert contrato(deps, cid).status == "aguardando_revisao"
     assert ler(deps, ScoreRisco, cid)[0].score_cadastral == 25
+
+
+# --- sanções (D40) ---
+
+BETA = "99777555000101"
+
+
+def test_sancoes_sao_gravadas_por_parte_e_entram_no_score(deps):
+    deps = replace(deps, sancoes=FakeSancoes({BETA: [sancao()]}))
+    cid = analisar(deps)
+    (score,) = ler(deps, ScoreRisco, cid)
+    assert (score.score_sancoes, score.faixa) == (60, "alto")
+    assert score.breakdown["faixa_minima_por"] == "sancao_vigente"
+    with deps.abrir_sessao() as s:
+        linhas = {x.cnpj: x for x in s.scalars(sa.select(ConsultaDeSancoes))}
+    # "Nada encontrado" também fica gravado: é diferente de não ter consultado.
+    assert linhas["99888777000100"].registros == [] and linhas["99888777000100"].falha is None
+    assert linhas[BETA].registros[0]["fim"] == "2028-01-10"
+
+
+def test_cpf_e_documento_invalido_nao_saem_para_o_portal(abrir_sessao):
+    dados = com_pessoa_fisica()
+    dados["partes"][1]["documento"] = "99777555000102"
+    deps = replace(deps_de_teste(abrir_sessao, dados), sancoes=FakeSancoes())
+    cid = analisar(deps, ndas.nda_pessoa_fisica())
+    assert deps.sancoes.consultas == []
+    assert ler(deps, ScoreRisco, cid)[0].score_sancoes is None
+
+
+def test_portal_fora_do_ar_nao_impede_a_analise(deps):
+    deps = replace(deps, sancoes=FakeSancoes(falha="CEIS: tempo esgotado"))
+    cid = analisar(deps)
+    assert contrato(deps, cid).status == "aguardando_revisao"
+    assert ler(deps, ScoreRisco, cid)[0].score_sancoes == 25
 
 
 # --- repetição e interrupção ---

@@ -14,6 +14,7 @@ pytestmark = pytest.mark.integracao
 TABELAS = {
     "organizacoes", "usuarios", "contratos", "partes", "campos_extraidos",
     "validacoes_cadastrais", "analises_clausulas", "scores_risco", "alertas", "revisoes",
+    "sancoes",
 }
 
 # Marcadas com cadeado no §10 do spec: só podem existir como bytes cifrados.
@@ -41,14 +42,14 @@ def contrato(sessao):
     return c
 
 
-def test_migracao_cria_as_dez_tabelas(engine_migrado):
+def test_migracao_cria_as_onze_tabelas(engine_migrado):
     nomes = set(sa.inspect(engine_migrado).get_table_names()) - {"alembic_version"}
     assert nomes == TABELAS
 
 
 def test_tabelas_diferidas_nao_existem(engine_migrado):
     nomes = set(sa.inspect(engine_migrado).get_table_names())
-    assert not nomes & {"consentimentos", "processos_judiciais", "sancoes"}
+    assert not nomes & {"consentimentos", "processos_judiciais"}
 
 
 def test_migracao_e_modelos_nao_divergem(engine_migrado):
