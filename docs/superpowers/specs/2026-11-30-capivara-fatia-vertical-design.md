@@ -508,7 +508,7 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 6. **Divergências cadastrais ficam em `resultado_bruto`**, para a revisão recalcular o score.
 7. **Só hosts locais são aceitos**, porque a API não tem login (§3).
 8. **Limitação conhecida:** o mesmo PDF enviado duas vezes gera dois contratos e duas
-   cobranças do modelo.
+   cobranças do modelo. Resolvida em D42.
 
 **D29 — Decisões da Tarefa 10 (2026-12-18).**
 
@@ -781,6 +781,22 @@ código de conexão.
 5. **O README tem a tabela, com os links oficiais e os preços vistos na pesquisa.** Preço e regra de
    contratação mudam; os valores valem para dezembro de 2026.
 
+**D42 — O mesmo PDF devolve a análise que já existe (2026-12-20).**
+
+1. **O envio repetido responde 200, com o id da análise e `ja_existia: true`.** Nada é gravado e o
+   modelo não é chamado. Uma segunda análise do mesmo texto daria, no máximo, outra opinião do
+   modelo, pelo mesmo preço. Recusar com 409 obrigaria quem envia a procurar a análise sozinho.
+2. **Igual quer dizer os mesmos bytes.** O mesmo contrato salvo de novo, ou digitalizado de novo, é
+   outro arquivo e tem outra análise. Comparar o texto exigiria extrair antes de aceitar o envio.
+3. **A marca é um HMAC do SHA-256 do arquivo, com o pepper**, e não o SHA-256 puro. Quem tivesse o
+   banco e uma cópia de um contrato conhecido poderia confirmar que ele passou por aqui.
+4. **Análise em erro não conta.** A mensagem de erro manda reenviar, e o reenvio precisa funcionar.
+   Contrato expurgado perde a marca, porque com o pepper ela ainda reconheceria o arquivo.
+5. **Dois envios ao mesmo tempo:** um índice único parcial no banco decide. O que perde apaga o
+   arquivo que já tinha gravado no blob e recebe a análise do outro.
+6. **Contratos antigos ficam sem marca.** Para marcá-los seria preciso decifrar cada PDF; o primeiro
+   reenvio de um deles ainda gera uma análise nova.
+
 ## 10. Modelo de dados da fatia
 
 Onze tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -790,7 +806,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 |---|---|
 | `organizacoes` | `nome`, `cnpj` |
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
-| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+ |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+, `marca_arquivo`+ (D42) |
 | `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
 | `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `conferencia`+, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |

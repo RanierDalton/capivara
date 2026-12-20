@@ -13,8 +13,10 @@ from capivara.db.models import (
     ValidacaoCadastral,
 )
 from capivara.llm.provedor import ProvedorIndisponivel
-from capivara.servicos.pipeline import encerrar_interrompidos, processar, receber
-from tests.fakes import FakeCadastral, FakeSancoes, deps_de_teste, sancao
+from capivara.crypto.pii import marca_do_arquivo
+from capivara.servicos.expurgo import expurgar
+from capivara.servicos.pipeline import JaRecebido, encerrar_interrompidos, processar, receber
+from tests.fakes import FakeBlobStore, FakeCadastral, FakeSancoes, deps_de_teste, sancao
 from tests.fixtures import extracoes
 from tests.fixtures import gerar_ndas as ndas
 
@@ -22,7 +24,8 @@ pytestmark = pytest.mark.integracao
 
 
 def analisar(deps, pdf=None):
-    contrato_id = receber(pdf or ndas.nda_completo(), "NDA", deps)
+    # Cada chamada é outro arquivo, senão o segundo envio do mesmo PDF seria recusado.
+    contrato_id = receber(pdf or ndas.outro_envio(), "NDA", deps)
     processar(contrato_id, deps)
     return contrato_id
 
@@ -268,6 +271,62 @@ def test_portal_fora_do_ar_nao_impede_a_analise(deps):
 
 
 # --- repetição e interrupção ---
+
+
+def test_mesmo_pdf_devolve_a_analise_que_ja_existe(deps):  # D42
+    pdf = ndas.nda_completo()
+    cid = analisar(deps, pdf)
+    with pytest.raises(JaRecebido) as repetido:
+        receber(pdf, "NDA", deps)
+    assert (repetido.value.contrato_id, repetido.value.status) == (cid, "aguardando_revisao")
+    assert deps.extrator.chamadas == 1 and len(deps.blob._objetos) == 1
+    assert analisar(deps, ndas.outro_envio(pdf)) != cid  # outro arquivo, outra análise
+
+
+def test_marca_do_arquivo_tem_chave(deps):
+    import hashlib
+
+    pdf = ndas.nda_completo()
+    c = contrato(deps, analisar(deps, pdf))
+    # Um SHA-256 puro deixaria quem tem o banco e uma cópia do contrato confirmar o envio.
+    assert c.marca_arquivo == marca_do_arquivo(pdf, deps.pepper)
+    assert c.marca_arquivo != hashlib.sha256(pdf).hexdigest()
+    assert c.marca_arquivo != marca_do_arquivo(pdf, b"q" * 32)
+
+
+def test_pdf_que_deu_erro_ou_foi_expurgado_pode_ser_enviado_de_novo(deps):
+    escaneado = ndas.pdf_escaneado_sem_texto()
+    com_erro = analisar(deps, escaneado)
+    assert contrato(deps, com_erro).status == "erro"
+    assert analisar(deps, escaneado) != com_erro  # a mensagem de erro manda reenviar
+
+    pdf = ndas.nda_completo()
+    apagado = analisar(deps, pdf)
+    expurgar(apagado, deps)
+    assert contrato(deps, apagado).marca_arquivo is None
+    assert analisar(deps, pdf) != apagado
+
+
+def test_dois_envios_ao_mesmo_tempo_ficam_com_uma_analise(deps):
+    pdf = ndas.nda_completo()
+    primeiro = []
+
+    class OutroEnvioNoMeio(FakeBlobStore):
+        """Enquanto este grava o arquivo, outro pedido com o mesmo PDF termina antes."""
+
+        def put(self, chave, dados):
+            super().put(chave, dados)
+            if not primeiro:
+                primeiro.append(receber(pdf, "NDA", replace(deps, blob=FakeBlobStore())))
+
+    blob = OutroEnvioNoMeio()
+    with pytest.raises(JaRecebido) as repetido:
+        receber(pdf, "NDA", replace(deps, blob=blob))
+    assert repetido.value.contrato_id == primeiro[0]
+    assert blob.vazio()  # o arquivo do perdedor não fica órfão
+    assert len(ler(deps, Contrato, primeiro[0])) == 1
+
+
 
 
 def test_processar_de_novo_nao_repete_nada(deps):

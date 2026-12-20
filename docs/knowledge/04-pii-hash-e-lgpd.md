@@ -48,7 +48,7 @@ Outras decisões:
 - **Erros não repetem o CPF recebido**, porque mensagem de exceção vai para log.
 - **Em texto livre, na dúvida mascara.** `mascarar_cpf_em_texto` aceita CPF sem pontuação e partido por quebra de linha. Um telefone de 11 dígitos também é mascarado, e esse é o erro mais barato dos dois.
 
-**O que sobra depois do expurgo.** Ficam as linhas de auditoria, ilegíveis, e os scores, que só têm números e nomes de regra. Saem nome, CNPJ, máscara, hash, pseudônimo, papel no contrato, resposta da BrasilAPI, sanções encontradas e alertas. O pseudônimo sai porque, para quem tem o pepper, ele ainda aponta para a pessoa. O preço é perder o histórico daquela parte neste contrato.
+**O que sobra depois do expurgo.** Ficam as linhas de auditoria, ilegíveis, e os scores, que só têm números e nomes de regra. Saem nome, CNPJ, máscara, hash, a marca do arquivo, pseudônimo, papel no contrato, resposta da BrasilAPI, sanções encontradas e alertas. O pseudônimo sai porque, para quem tem o pepper, ele ainda aponta para a pessoa. O preço é perder o histórico daquela parte neste contrato.
 
 **Provar, e não supor.** `tests/test_privacidade.py` despeja o banco inteiro e procura nomes, valores e CPFs. Também abre cada coluna binária com a chave do contrato: se algo tivesse sido gravado sem cifrar, a leitura falharia.
 
@@ -74,7 +74,7 @@ Outras decisões:
 ## Armadilhas do dia a dia
 
 - Trocar o pepper quebra o reconhecimento entre contratos antigos e novos, e não há como recalcular sem o CPF original.
-- Máscara, hash e pseudônimo são em claro, e destruir a DEK não os apaga. O expurgo limpa cada um (`src/capivara/servicos/expurgo.py:32`). Uma coluna nova em claro precisa entrar nessa lista, e nada avisa quem esquecer.
+- Máscara, hash e pseudônimo são em claro, e destruir a DEK não os apaga. O expurgo limpa cada um (`src/capivara/servicos/expurgo.py:33`). Uma coluna nova em claro precisa entrar nessa lista, e nada avisa quem esquecer.
 - CPF escapa por onde ninguém olha: log, mensagem de erro, nome do arquivo enviado, resposta bruta de API externa.
 - A expressão regular só vê texto. Um CPF dentro de uma imagem no PDF passa.
 

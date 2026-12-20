@@ -152,8 +152,10 @@ async function telaDaLista(minha) {
       dados.append("arquivo", arquivo.files[0]);
       dados.append("tipo", "NDA");
       try {
-        const { id } = await pedir("/contratos", { method: "POST", body: dados });
-        if (minha === visita) location.hash = `#/contratos/${id}`;
+        const { id, ja_existia: jaExistia } = await pedir("/contratos", { method: "POST", body: dados });
+        if (minha !== visita) return;
+        if (jaExistia) avisar("Este arquivo já tinha sido enviado. Abrindo a análise que já existe.");
+        location.hash = `#/contratos/${id}`;
       } catch (erro) {
         avisar(erro.message);
         enviar.disabled = false;

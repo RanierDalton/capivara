@@ -7,6 +7,7 @@ Os textos ficam expostos em constantes para que os testes saibam o gabarito.
 """
 
 from io import BytesIO
+from uuid import uuid4
 
 from PIL import Image, ImageDraw
 from reportlab.lib.enums import TA_JUSTIFY
@@ -161,6 +162,11 @@ def nda_prazo_do_primeiro_envio() -> bytes:
 def nda_sigilo_indeterminado() -> bytes:
     return _montar(
         PARTES_PJ, CLAUSULAS | {"sigilo_pos_termino": SIGILO_INDETERMINADO}, FECHO_COM_DATA)
+
+
+def outro_envio(pdf: bytes | None = None) -> bytes:
+    """O mesmo texto em outro arquivo: o sistema só reconhece o envio repetido byte a byte (D42)."""
+    return (pdf or nda_completo()) + f"\n% envio {uuid4().hex}\n".encode()
 
 
 def pdf_escaneado_sem_texto() -> bytes:

@@ -370,6 +370,18 @@ def test_falha_ao_enviar_a_revisao_nao_perde_as_decisoes(em_revisao):
     assert len(pedidos) == 2 and pedidos[0].post_data == pedidos[1].post_data
 
 
+def test_pdf_repetido_abre_a_analise_que_ja_existe(em_revisao):
+    t = em_revisao()
+    p = t.pagina
+    p.get_by_role("link", name="Todos os contratos").click()
+    p.get_by_label("Enviar um NDA em PDF").set_input_files(
+        {"name": "copia.pdf", "mimeType": "application/pdf", "buffer": ndas.nda_completo()})
+    clicar(p, "Analisar")
+    expect(p.get_by_role("status")).to_contain_text("Este arquivo já tinha sido enviado")
+    expect(p.get_by_role("heading", name="ACME TECNOLOGIA LTDA e BETA SERVIÇOS S.A.")).to_be_visible()
+    assert p.url.endswith(f"#/contratos/{t.id}") and t.deps.extrator.chamadas == 1
+
+
 def test_arquivo_recusado_explica_o_motivo_e_deixa_tentar_de_novo(abrir):
     t = abrir()
     t.pagina.goto(t.url)

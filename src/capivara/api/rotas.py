@@ -22,7 +22,7 @@ from capivara.db.models import (
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.llm.provedor import PdfGrandeDemais
 from capivara.servicos.expurgo import ArquivoNaoApagado, expurgar
-from capivara.servicos.pipeline import Deps, processar, receber
+from capivara.servicos.pipeline import Deps, JaRecebido, processar, receber
 from capivara.servicos.revisao import (
     ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta,
     partes_com_consultas, revisar,
@@ -46,7 +46,10 @@ def enviar_contrato(
     arquivo: UploadFile, tipo: Annotated[Literal["NDA"], Form()], tarefas: BackgroundTasks,
     resposta: Response, deps: DepsDaApp,
 ) -> ContratoRecebido:
-    """Recebe o PDF e analisa em segundo plano. Consulte o resultado em `Location`."""
+    """Recebe o PDF e analisa em segundo plano. Consulte o resultado em `Location`.
+
+    O mesmo arquivo de novo responde 200 com a análise que já existe, sem pagar o modelo.
+    """
     pdf = arquivo.file.read(deps.limites.bytes + 1)
     # Tudo é conferido antes de gerar chave ou gravar: arquivo recusado não deixa rastro.
     if not pdf.startswith(b"%PDF-"):
@@ -57,7 +60,12 @@ def enviar_contrato(
         raise HTTPException(413, str(erro)) from None
     except PdfInvalido as erro:
         raise HTTPException(400, str(erro)) from None
-    contrato_id = receber(pdf, tipo, deps)
+    try:
+        contrato_id = receber(pdf, tipo, deps)
+    except JaRecebido as repetido:
+        resposta.status_code = 200
+        resposta.headers["Location"] = f"/contratos/{repetido.contrato_id}"
+        return ContratoRecebido(id=repetido.contrato_id, status=repetido.status, ja_existia=True)
     tarefas.add_task(processar, contrato_id, deps)
     resposta.headers["Location"] = f"/contratos/{contrato_id}"
     return ContratoRecebido(id=contrato_id, status="recebido")

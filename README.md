@@ -94,7 +94,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 
 | Rota | O que faz |
 |---|---|
-| `POST /contratos` | recebe o PDF e analisa em segundo plano (202) |
+| `POST /contratos` | recebe o PDF e analisa em segundo plano (202); o mesmo arquivo de novo devolve a análise que já existe (200) |
 | `GET /` | tela para enviar e revisar |
 | `GET /contratos` | lista os 100 mais novos |
 | `GET /contratos/{id}/arquivo` | PDF original, com o CPF inteiro se houver |
@@ -110,7 +110,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 uv run pytest
 ```
 
-Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Doze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
+Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Treze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
 
 ```powershell
 uv run pytest -m "not integracao"
@@ -207,6 +207,7 @@ Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informa�
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
 - **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
+- **Só o mesmo arquivo é reconhecido.** O mesmo contrato salvo ou digitalizado de novo é analisado e pago outra vez.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.
 - **Sanção não é consultada de novo sozinha.** A revisão reusa a consulta da análise, e só um CNPJ corrigido volta ao Portal.

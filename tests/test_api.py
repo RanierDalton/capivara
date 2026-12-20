@@ -55,6 +55,15 @@ def test_upload_responde_202_e_o_resultado_aparece_na_consulta(cliente):
     assert corpo["score"]["faixa"] == "baixo"
 
 
+def test_mesmo_pdf_responde_200_com_a_analise_existente(deps, cliente):  # D42
+    primeiro = enviar(cliente)
+    segundo = enviar(cliente, nome="outro-nome.pdf")
+    assert segundo.status_code == 200 and segundo.json() == {
+        "id": primeiro.json()["id"], "status": "aguardando_revisao", "ja_existia": True}
+    assert segundo.headers["location"] == primeiro.headers["location"]
+    assert deps.extrator.chamadas == 1 and primeiro.json()["ja_existia"] is False
+
+
 def test_score_traz_breakdown_e_aviso(cliente):
     local = enviar(cliente).headers["location"]
     score = cliente.get(f"{local}/score").json()
