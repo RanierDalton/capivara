@@ -1,4 +1,4 @@
-"""Rotas que a tela usa, e os cuidados com o que ela mostra. A tela em si é testada à mão."""
+"""Rotas que a tela usa, e os cuidados com o que ela mostra. Cliques: test_tela_no_navegador."""
 
 import re
 from pathlib import Path

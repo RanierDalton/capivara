@@ -100,7 +100,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 uv run pytest
 ```
 
-Precisa do Docker de pé, mas não de chave de API nem de internet. Sem o Docker:
+Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Nove testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
 
 ```powershell
 uv run pytest -m "not integracao"
@@ -178,7 +178,7 @@ Para esse caso, o sistema agora tenta uma segunda vez, pedindo citações curtas
 - **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
-- **A tela não tem teste automático de navegador.** Rotas e cabeçalhos têm; cliques e formulários foram testados à mão.
+- **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.
 - **O expurgo não alcança cópias:** backups e o log do Postgres podem guardar a chave antiga por um tempo, e o provedor de LLM segue a retenção dele.
 

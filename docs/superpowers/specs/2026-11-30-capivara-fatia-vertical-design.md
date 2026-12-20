@@ -621,7 +621,7 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
 8. **Valor digitado em formato duvidoso é recusado.** "50.000" é cinquenta mil; "50.00" pode ser
    cinquenta ou um erro, e a tela pede de novo.
 9. **Verificação:** rotas, cabeçalhos e a ausência de `innerHTML` têm teste automático. O
-   comportamento da tela foi testado à mão no navegador, e nada na CI o repete.
+   comportamento da tela foi testado à mão no navegador, e nada na CI o repete. Mudou em D38.
 
 **D35 — Medição em textos de outras pessoas (2026-12-20).** Responde ao item 8 de D32: até aqui,
 prompt, contrato e gabarito tinham o mesmo autor.
@@ -687,6 +687,23 @@ resolve o item 4 de D36.
    conta saiu igual. Se nenhum pedaço de 8 palavras mantiver o veredito, a citação é omitida e
    o item fica como não ancorado. A citação inteira se perde. Para não misturar as pastas, casos
    públicos e fictícios são medidos em separado.
+
+**D38 — Teste da tela num navegador de verdade (2026-12-20).** Muda o item 9 de D34.
+
+1. **Playwright com o Chrome já instalado**, na máquina e no executor do GitHub. Nenhum navegador é
+   baixado. O custo: a versão do Chrome não é fixa, e uma atualização dele pode quebrar um teste.
+2. **A aplicação é a verdadeira**, com Postgres, numa porta livre. Só o modelo, a BrasilAPI e o
+   storage são simulados. Os testes conferem o que ficou gravado, e não só o que a tela diz.
+3. **O que está coberto:** envio do PDF até a revisão concluída, correção de cada tipo de valor,
+   desfazer, texto hostil no contrato, página citada do PDF, saída com decisão não enviada, falha
+   de rede ao enviar, arquivo recusado, contrato com erro e contrato expurgado. Erro de script na
+   página reprova qualquer um deles.
+4. **Os testes foram testados:** 16 defeitos postos de propósito em `app.js`, um por vez, e cada um
+   reprovou pelo menos um teste.
+5. **Sem Chrome, os testes falham em vez de ser pulados.** Um teste pulado em silêncio passaria por
+   cobertura que não existe.
+6. **O que fica de fora:** a aparência, outros navegadores, celular, leitor de tela e o desenho do
+   PDF na página certa, que é do leitor do Chrome. O teste confere só o endereço pedido.
 
 ## 10. Modelo de dados da fatia
 
