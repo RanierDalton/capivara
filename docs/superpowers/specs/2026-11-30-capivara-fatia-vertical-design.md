@@ -47,6 +47,7 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 - OCR de documento escaneado.
 - Módulo avançado de due diligence (CNJ Datajud, Portal da Transparência) e todo
   o fluxo de consentimento. O schema nasce preparado; o código não existe.
+  Revisto depois: CEIS e CNEP são consultados por CNPJ, sem consentimento (D40).
 - Multiusuário, autenticação, permissões. Uma organização e um usuário
   semeados, sem login.
 - KMS/Key Vault de verdade. A KEK vem de variável de ambiente, atrás de um
@@ -730,9 +731,59 @@ resolve o item 4 de D36.
 8. **O que isto não prova:** uma resposta por contrato não mede variação. Os outros oito contratos
    das medições e as seis respostas usadas na suíte comum são do pedido anterior.
 
+**D40 — Sanções no CEIS e no CNEP (2026-12-20).** Decisão do usuário, depois de comparar fontes.
+
+1. **Fonte: a API do Portal da Transparência**, com chave gratuita pedida pelo usuário. Sem a chave,
+   nada é consultado e a dimensão continua ausente, como antes. A lista para baixar, sem chave,
+   evitaria a dependência, mas traria para o banco dados de pessoas que não são partes.
+2. **Só CNPJ com dígito válido é consultado.** CPF nunca sai do sistema. A página previa
+   consentimento antes da consulta; para empresa ele é dispensado, porque o dado é público e a
+   consulta é sobre a parte do contrato, não sobre qualquer pessoa citada nele.
+3. **Pontos da página:** CEIS 60, CNEP 80, peso 0,25. Cada cadastro conta uma vez, pela sanção mais
+   grave, porque o mesmo fato costuma gerar vários registros. Encerrada há mais de 5 anos vale
+   metade. Sem data de fim, a sanção conta como em vigor.
+4. **A referência é o dia da consulta, no horário de Brasília**, e não o dia do cálculo. Refazer a
+   conta na revisão dá o mesmo resultado.
+5. **Sanção em vigor leva a faixa a pelo menos "alto"** (D26). Sem isso, uma empresa no CEIS com o
+   resto limpo teria nota 21, faixa baixa.
+6. **Sanções só entram na média se aumentarem a nota.** Pela média simples, a terceira dimensão
+   presente diluiria as outras: um contrato sem nenhuma cláusula cairia de 67 para 43. Não estar
+   numa lista de punidos não compensa cláusula que falta. `pesos_usados` diz se ela entrou.
+7. **Falha é "não confirmado", com 25 pontos, e não apaga o que foi achado.** O CEIS com sanção e o
+   CNEP fora do ar trazem os dois. Objeto vazio, página HTML com 200 e registro de outro CNPJ são
+   falha, nunca "nada consta". Mais de 5 páginas por cadastro também é falha.
+8. **Registro de filial da mesma empresa conta.** Os 8 primeiros caracteres do CNPJ são a pessoa
+   jurídica. Se a busca pela matriz traz as filiais, só a chave de verdade vai dizer.
+9. **Tabela `sancoes`, uma linha por consulta**, e não por sanção, como na página: "nada encontrado"
+   também precisa ficar gravado. Guarda o CNPJ consultado; se o revisor corrige o documento, a
+   consulta antiga fica, mas não vale mais para a parte. O texto da publicação, que pode citar
+   pessoas, é descartado na entrada, e o expurgo limpa CNPJ e registros.
+10. **A tela mostra cada sanção com o órgão, o período e o link**, avisa que ela trata de contratos
+    com o poder público e que "nada encontrado" não é certidão negativa.
+11. **O que não foi verificado:** o formato do CNPJ que a API aceita, a filial e o limite de uso.
+    Os testes simulam a API pelo contrato publicado por ela. `tests/verificar_sancoes.py` faz a
+    conferência com a chave, de graça, e deve rodar antes do primeiro uso.
+12. **A regra mudou de versão:** `fase0.2`. Scores antigos continuam com `fase0.1`.
+
+**D41 — Fontes pesquisadas e não integradas (2026-12-20).** Decisão do usuário: documentar, sem
+código de conexão.
+
+1. **Serasa, Boa Vista e SPC ficam fora.** Não publicam a API para quem não é cliente, e a Lei
+   12.414 restringe o uso do score a risco de crédito ou financeiro (art. 7º) e a quem tem
+   relação comercial com o consultado (art. 15). Um NDA, em geral, não preenche nenhum dos dois.
+2. **Serpro, para CPF, fica fora por custo e contratação:** só empresa ou órgão público, com
+   e-CNPJ, pagando por consulta. CPF continua só com o dígito verificador (D3).
+3. **Nenhum adaptador sem acesso.** Escrito agora, ele passaria nos testes simulados e pareceria
+   uma integração que existe. O padrão de porta e adaptador já permite ligar uma fonte nova quando
+   houver acesso, sem preparação.
+4. **A PGFN é a próxima candidata, se houver uma:** dívida ativa da União, dados abertos e grátis.
+   O custo é manter arquivos trimestrais com dados de pessoas que não são partes.
+5. **O README tem a tabela, com os links oficiais e os preços vistos na pesquisa.** Preço e regra de
+   contratação mudam; os valores valem para dezembro de 2026.
+
 ## 10. Modelo de dados da fatia
 
-Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
+Onze tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
 correções de D13 e as adições de D14/D15 marcadas.
 
 | Tabela | Colunas além de `id` |
@@ -746,11 +797,12 @@ correções de D13 e as adições de D14/D15 marcadas.
 | `analises_clausulas` | `contrato_id`, `clausula_tipo`, `presente`, `presente_corrigido`+, `risco_detectado`🔒, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+, `revisado_por_humano`, `revisor_id`, `revisado_em`+ |
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
 | `alertas` | `contrato_id`, `tipo`, `data_alvo`, `data_limite`+, `origem_prazo_aviso`+, `status`, `canal` |
+| `sancoes` | `parte_id`, `cnpj`+, `data_consulta`, `registros` (jsonb)+, `falha`+, `criado_em`+ (D40) |
 | `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
 
 `+` = não está no diagrama da página. `🔒` = cifrado em repouso por D15.
 As colunas `score_*` guardam **risco** (D1), não saúde. Não criadas nesta fatia:
-`consentimentos`, `processos_judiciais`, `sancoes`.
+`consentimentos`, `processos_judiciais`.
 
 ## 11. O que fica a cargo de quem implementa
 

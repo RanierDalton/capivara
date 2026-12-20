@@ -13,13 +13,15 @@ from typing import Annotated, Literal, Self, get_args
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from capivara.adapters.transparencia import Cadastro, ConsultaSancoes
 from capivara.llm.esquema import CampoExtraidoLLM, ClausulaAvaliada, TipoCampo, TipoClausula
+from capivara.servicos.sancoes import Estado, dia_da_consulta, estado
 from capivara.servicos.validacao import ResultadoValidacao
 
 RISCO_MAXIMO = 100  # fim da escala, não é uma regra ajustável
 
 Pontos = Annotated[float, Field(ge=0, le=RISCO_MAXIMO)]
-Dimensao = Literal["cadastral", "contratual"]
+Dimensao = Literal["cadastral", "contratual", "sancoes"]
 Faixa = Literal["baixo", "medio", "alto", "critico"]
 _ORDEM: tuple[Faixa, ...] = get_args(Faixa)  # da melhor para a pior
 
@@ -31,6 +33,7 @@ class _Config(BaseModel):
 class Pesos(_Config):
     cadastral: float = Field(gt=0)
     contratual: float = Field(gt=0)
+    sancoes: float = Field(gt=0)
 
 
 class RegrasCadastrais(_Config):
@@ -39,6 +42,19 @@ class RegrasCadastrais(_Config):
     razao_social_divergente: Pontos
     cep_divergente: Pontos
     dado_nao_confirmado: Pontos
+
+
+class RegrasSancoes(_Config):
+    registro: dict[Cadastro, Pontos]
+    anos_ate_reduzir: int = Field(ge=0)
+    fracao_da_antiga: float = Field(ge=0, le=1)
+    sancao_nao_confirmada: Pontos
+
+    @model_validator(mode="after")
+    def _todos_os_cadastros(self) -> Self:
+        if faltando := set(get_args(Cadastro)) - set(self.registro):
+            raise ValueError(f"cadastros sem pontuação: {sorted(faltando)}")
+        return self
 
 
 class RegraAmbigua(_Config):
@@ -75,8 +91,11 @@ class ConfigScore(_Config):
     pesos: Pesos
     cadastral: RegrasCadastrais
     contratual: RegrasContratuais
+    sancoes: RegrasSancoes
     faixas: Faixas
-    faixa_minima: dict[Literal["cnpj_irregular", "documento_invalido"], Faixa]
+    faixa_minima: dict[
+        Literal["cnpj_irregular", "documento_invalido", "sancao_vigente"], Faixa
+    ]
     hash: str
 
 
@@ -87,7 +106,7 @@ class Penalidade:
     fator: str  # o que aconteceu neste contrato
     pontos: float  # negativo só nas linhas de ajuste por teto
     fonte: str
-    parte: int | None = None  # posição da parte na extração; só na dimensão cadastral
+    parte: int | None = None  # posição da parte na extração; nula na dimensão contratual
 
 
 @dataclass(frozen=True)
@@ -95,12 +114,12 @@ class Score:
     risco_cadastral: float | None
     risco_contratual: float
     risco_judicial: None
-    risco_sancoes: None
+    risco_sancoes: float | None
     risco_composto: float
     faixa: Faixa
     faixa_minima_por: str | None  # regra que elevou a faixa acima do que a nota daria
     bloqueio_critico: bool
-    parte_determinante: int | None
+    parte_determinante: int | None  # a da dimensão cadastral
     dimensoes_ausentes: list[str]
     pesos_usados: dict[str, float]
     breakdown: list[Penalidade]
@@ -127,8 +146,9 @@ def calcular(
     clausulas: Iterable[ClausulaAvaliada],
     campos: Iterable[CampoExtraidoLLM],
     config: ConfigScore,
+    sancoes: Sequence[ConsultaSancoes | None] = (),
 ) -> Score:
-    """`validacoes` segue a ordem das partes; None é parte sem documento."""
+    """`validacoes` e `sancoes` seguem a ordem das partes; None é parte sem consulta."""
     por_parte = {
         i: _cadastral(i, v, config.cadastral)
         for i, v in enumerate(validacoes) if v is not None and _tem_sinal_cadastral(v)
@@ -143,12 +163,18 @@ def calcular(
         riscos["cadastral"] = _soma(por_parte[determinante])
     riscos["contratual"] = _soma(contratual)
 
-    peso_total = sum(getattr(config.pesos, d) for d in riscos)
-    pesos = {d: getattr(config.pesos, d) / peso_total for d in riscos}
-    # Arredonda antes de classificar: senão 60 sai como 60,00000000000001 e vira "alto", e a
-    # faixa discordaria do número mostrado.
-    composto = round(sum(riscos[d] * pesos[d] for d in riscos), 2)
-    breakdown = [p for linhas in por_parte.values() for p in linhas] + contratual
+    composto, pesos = _media(riscos, config.pesos)
+
+    sancoes_por_parte = [_sancoes(i, c, config.sancoes) for i, c in enumerate(sancoes) if c]
+    if sancoes_por_parte:
+        riscos["sancoes"] = max(map(_soma, sancoes_por_parte))
+        # Só entra na média se aumentar a nota. Não estar numa lista de punidos não compensa
+        # cláusula que falta, e a média simples daria esse desconto (D40).
+        com_sancoes = _media(riscos, config.pesos)
+        if com_sancoes[0] > composto:
+            composto, pesos = com_sancoes
+    breakdown = [p for linhas in (*por_parte.values(), *sancoes_por_parte) for p in linhas]
+    breakdown += contratual
     faixa, faixa_minima_por = classificar(composto, config), None
     for p in breakdown:
         minima = config.faixa_minima.get(p.regra, "baixo")
@@ -158,7 +184,7 @@ def calcular(
         risco_cadastral=riscos.get("cadastral"),
         risco_contratual=riscos["contratual"],
         risco_judicial=None,
-        risco_sancoes=None,
+        risco_sancoes=riscos.get("sancoes"),
         risco_composto=composto,
         faixa=faixa,
         faixa_minima_por=faixa_minima_por,
@@ -172,6 +198,15 @@ def calcular(
         versao_modelo_score=config.versao_modelo_score,
         hash_config_score=config.hash,
     )
+
+
+def _media(riscos: dict[Dimensao, float], pesos: Pesos) -> tuple[float, dict[Dimensao, float]]:
+    """A média ponderada e os pesos usados, renormalizados entre as dimensões presentes."""
+    total = sum(getattr(pesos, d) for d in riscos)
+    usados = {d: getattr(pesos, d) / total for d in riscos}
+    # Arredonda antes de classificar: senão 60 sai como 60,00000000000001 e vira "alto", e a
+    # faixa discordaria do número mostrado.
+    return round(sum(riscos[d] * usados[d] for d in riscos), 2), usados
 
 
 def _soma(penalidades: Iterable[Penalidade]) -> float:
@@ -212,6 +247,30 @@ def _cadastral(i: int, v: ResultadoValidacao, regras: RegrasCadastrais) -> list[
         Penalidade("cadastral", regra, fator, getattr(regras, regra), v.fonte, i)
         for regra, fator in aplicadas
     ]
+    return _limitar(linhas, RISCO_MAXIMO, "teto_da_dimensao")
+
+
+def _sancoes(i: int, consulta: ConsultaSancoes, regras: RegrasSancoes) -> list[Penalidade]:
+    """Uma linha por cadastro, pela sanção mais grave: o mesmo fato costuma gerar vários registros."""
+    dia = dia_da_consulta(consulta)
+    linhas = []
+    for cadastro in get_args(Cadastro):
+        estados = [estado(r, dia, regras.anos_ate_reduzir)
+                   for r in consulta.registros if r.cadastro == cadastro]
+        if not estados:
+            continue
+        pior = min(estados, key=get_args(Estado).index)
+        fracao = regras.fracao_da_antiga if pior == "encerrada_antiga" else 1
+        total = "1 registro" if len(estados) == 1 else f"{len(estados)} registros"
+        linhas.append(Penalidade(
+            "sancoes", f"sancao_{pior}",
+            f"{total} no {cadastro.upper()}, {estados.count('vigente') or 'nenhum'} em vigor",
+            regras.registro[cadastro] * fracao, "portal_transparencia", i))
+    if consulta.falha:
+        quando = consulta.consultado_em.isoformat(timespec="minutes")
+        linhas.append(Penalidade(
+            "sancoes", "sancao_nao_confirmada", f"{consulta.falha}, em {quando}",
+            regras.sancao_nao_confirmada, "portal_transparencia", i))
     return _limitar(linhas, RISCO_MAXIMO, "teto_da_dimensao")
 
 

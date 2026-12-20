@@ -12,9 +12,10 @@ from typing import Any, Literal, Protocol
 
 import httpx
 
+from capivara.adapters.http import get_com_repeticao
+
 URL_BASE = "https://brasilapi.com.br/api"
 VALIDADE_DO_CACHE = timedelta(hours=24)
-TENTATIVAS = 2
 
 # Códigos da Receita: 1 nula, 2 ativa, 3 suspensa, 4 inapta, 8 baixada.
 _SITUACOES: dict[int, Literal["ativa", "irregular"]] = {
@@ -102,18 +103,9 @@ class BrasilApi:
         return lido
 
     def _buscar(self, caminho: str) -> httpx.Response:
-        for tentativa in range(1, TENTATIVAS + 1):
-            ultima = tentativa == TENTATIVAS
-            try:
-                resposta = self._http.get(URL_BASE + caminho)
-            except httpx.TimeoutException:
-                if ultima:
-                    raise CadastroIndisponivel("tempo esgotado na BrasilAPI") from None
-            except httpx.TransportError:
-                if ultima:
-                    raise CadastroIndisponivel("falha de conexão com a BrasilAPI") from None
-            else:
-                # 4xx não muda se repetir; insistir num 429 só piora o limite.
-                if resposta.status_code < 500 or ultima:
-                    return resposta
-        raise AssertionError("inalcançável")
+        try:
+            return get_com_repeticao(self._http, URL_BASE + caminho)
+        except httpx.TimeoutException:
+            raise CadastroIndisponivel("tempo esgotado na BrasilAPI") from None
+        except httpx.TransportError:
+            raise CadastroIndisponivel("falha de conexão com a BrasilAPI") from None

@@ -4,13 +4,14 @@
 # suba também a versão: scores de versões diferentes não são comparáveis.
 #
 # [N] veio da especificação original; [d] foi derivado pela importância da cláusula em um NDA.
-versao_modelo_score: fase0.1
+versao_modelo_score: fase0.2
 
-# Só duas das quatro dimensões existem na Fase 0; os pesos são renormalizados entre as
-# que estiverem presentes em cada contrato (D2).
+# Falta a dimensão judicial. Os pesos são renormalizados entre as que estiverem presentes em
+# cada contrato (D2). Sanções só entram na média quando aumentam a nota (D40).
 pesos:
   cadastral: 0.15
   contratual: 0.30
+  sancoes: 0.25
 
 cadastral:
   cnpj_irregular: 100          # [N] qualquer situação diferente de ATIVA
@@ -35,6 +36,14 @@ contratual:
     teto: 30                # [N] soma máxima de todas as ambíguas
   multa_sem_teto: 20        # [N]
 
+sancoes:                      # por cadastro, uma vez só, pela sanção mais grave
+  registro:
+    ceis: 60                  # [N]
+    cnep: 80                  # [N]
+  anos_ate_reduzir: 5         # [N] encerrada há mais tempo que isso
+  fracao_da_antiga: 0.5       # [N]
+  sancao_nao_confirmada: 25   # [d] mesmo critério de dado_nao_confirmado
+
 # baixo < 30 | 30 <= médio <= 60 | 60 < alto <= 85 | crítico > 85 (D12)
 faixas:
   medio_a_partir_de: 30
@@ -45,3 +54,4 @@ faixas:
 faixa_minima:
   cnpj_irregular: alto
   documento_invalido: alto
+  sancao_vigente: alto

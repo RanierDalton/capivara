@@ -203,7 +203,8 @@ function itensDe(c) {
     ...c.partes.map((x) => ({
       ...comuns(x), objeto: "parte", tipo: "documento", valor: x.documento, original: x.documento,
       titulo: `${x.nome || "Parte sem nome"}${x.papel ? ` (${x.papel})` : ""}`,
-      validacao: x.validacao,
+      validacao: x.validacao, sancoes: x.sancoes,
+      semConsulta: !x.sancoes && c.score.risco_sancoes != null,
     })),
   ];
 }
@@ -314,6 +315,8 @@ function resumo(c, riscoAntes) {
         c.status === "concluido" ? "" : ", antes da revisão"}`)),
     s.faixa_minima_por && el("p", { class: "ruim" },
       "Um fator grave elevou a faixa acima do que a nota daria."),
+    c.partes.filter(emVigor).map((p) => el("p", { class: "ruim" },
+      `${p.nome || "Uma das partes"} tem sanção em vigor no CEIS ou no CNEP. Veja em Partes.`)),
     el("details", {}, el("summary", {}, "Como a nota foi calculada"),
       s.penalidades.length
         ? el("ul", { class: "pontos" }, s.penalidades.map((p) => el("li", {},
@@ -321,12 +324,36 @@ function resumo(c, riscoAntes) {
           el("span", {}, `${fator(p)} `, el("span", { class: "fraca" }, DIMENSOES[p.dimensao])))))
         : el("p", {}, "Nenhuma penalidade."),
       el("p", { class: "fraca" }, `A nota é a média ponderada das dimensões: ${pesos}.`),
+      s.risco_sancoes != null && s.pesos_usados.sancoes == null && el("p", { class: "fraca" },
+        "Sanções foram avaliadas, mas ficaram fora da média para não reduzir a nota."),
       fora && el("p", { class: "fraca" }, `Não avaliado: ${fora}.`)),
     c.alertas.length > 0 && el("details", {},
       el("summary", {}, `Alertas de prazo (${c.alertas.length})`),
       el("ul", {}, c.alertas.map((a) => el("li", {},
         `${ALERTAS[a.tipo] || a.tipo}: ${dia(a.data_limite)}. Avisar em ${dia(a.data_alvo)}${
           a.status === "provisorio" ? ", provisório até a revisão" : ""}.`)))));
+}
+
+const emVigor = (parte) => Boolean(parte.sancoes && parte.sancoes.registros.some((r) => r.vigente));
+
+function listaDeSancoes(s) {
+  const dataDaConsulta = quando.format(new Date(s.data_consulta));
+  const periodo = (r) => `${r.vigente ? "Em vigor" : "Encerrada"}. Início: ${
+    r.inicio ? dia(r.inicio) : "não informado"}. Fim: ${r.fim ? dia(r.fim) : "não informado"}.`;
+  return el("div", { class: "sancoes" },
+    s.falha && el("p", { class: "ruim" }, `Consulta de sanções incompleta. ${s.falha}.`),
+    !s.falha && s.registros.length === 0 && el("p", { class: "fraca" },
+      `Nenhuma sanção encontrada no CEIS e no CNEP em ${dataDaConsulta}. `
+      + "Isto não é uma certidão negativa."),
+    s.registros.length > 0 && [
+      el("ul", {}, s.registros.map((r) => el("li", {},
+        el("strong", { class: r.vigente ? "ruim" : null }, `${r.cadastro.toUpperCase()}: ${r.tipo}`),
+        el("span", {}, ` ${r.orgao}. ${periodo(r)} CNPJ ${mostrar("documento", r.cnpj)}. `),
+        r.link && el("a", { href: r.link, target: "_blank", rel: "noopener noreferrer" },
+          "Ver publicação")))),
+      el("p", { class: "fraca" }, `Consulta ao Portal da Transparência em ${dataDaConsulta}. `
+        + "Essas sanções tratam de contratos com o poder público, não de contratos entre empresas."),
+    ]);
 }
 
 function cartao(item, irPara, atualizar) {
@@ -375,6 +402,9 @@ function cartao(item, irPara, atualizar) {
         `Comentário do modelo, sem efeito no score: ${item.comentario}`),
       item.validacao && el("p", { class: item.validacao.situacao === "ativa" ? "bom" : "ruim" },
         SITUACOES[item.validacao.situacao]),
+      item.sancoes && listaDeSancoes(item.sancoes),
+      item.semConsulta && el("p", { class: "fraca" },
+        "Sanções não consultadas para esta parte. Só CNPJ válido é consultado."),
       editando ? formulario() : acoes(d),
     ];
     caixa.replaceChildren(...partes.filter(Boolean));

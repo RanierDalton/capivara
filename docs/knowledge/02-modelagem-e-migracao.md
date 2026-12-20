@@ -17,7 +17,7 @@ O modelo original ligava o score de risco apenas à parte (a empresa). Só que a
 
 ## Como foi aplicado aqui
 
-**Score com dono certo.** `ScoreRisco` (`src/capivara/db/models.py:156`) tem `contrato_id` obrigatório e `parte_id` opcional.
+**Score com dono certo.** `ScoreRisco` (`src/capivara/db/models.py:170`) tem `contrato_id` obrigatório e `parte_id` opcional.
 
 **Regra de privacidade no banco.** Nome de empresa é público; nome de pessoa física é cifrado. A regra é um `CHECK` (`src/capivara/db/models.py:84`):
 
@@ -27,7 +27,7 @@ O modelo original ligava o score de risco apenas à parte (a empresa). Só que a
 
 Um bug no pipeline gera erro, em vez de um nome em claro gravado em silêncio.
 
-**Append-only com ordem confiável.** O score corrente é a linha mais recente. No Postgres, `now()` devolve a hora de início da transação, então dois scores gravados juntos empatariam. A coluna usa `clock_timestamp()` (`src/capivara/db/models.py:173`), e `test_scores_da_mesma_transacao_tem_ordem` prova a diferença.
+**Append-only com ordem confiável.** O score corrente é a linha mais recente. No Postgres, `now()` devolve a hora de início da transação, então dois scores gravados juntos empatariam. A coluna usa `clock_timestamp()` (`src/capivara/db/models.py:187`), e `test_scores_da_mesma_transacao_tem_ordem` prova a diferença.
 
 **Saída do modelo preservada.** `CampoExtraido` (`src/capivara/db/models.py:108`) separa `valor_extraido` de `valor_corrigido`. Corrigir não apaga o que o LLM disse.
 

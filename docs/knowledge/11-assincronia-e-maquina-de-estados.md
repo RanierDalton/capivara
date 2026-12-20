@@ -25,21 +25,21 @@ Qualquer estado pode passar para `expurgado`, e de lá não se volta.
 
 **Conferir antes de gravar** (`src/capivara/api/rotas.py:52`). Assinatura `%PDF-`, tamanho e número de páginas são checados antes de gerar chave, gravar linha ou subir arquivo. Arquivo recusado não deixa rastro.
 
-**Texto antes do modelo** (`src/capivara/servicos/pipeline.py:156`). Um PDF digitalizado falha na leitura local, de graça. Se o modelo viesse antes, cada um custaria alguns centavos de dólar para terminar no mesmo erro.
+**Texto antes do modelo** (`src/capivara/servicos/pipeline.py:161`). Um PDF digitalizado falha na leitura local, de graça. Se o modelo viesse antes, cada um custaria alguns centavos de dólar para terminar no mesmo erro.
 
-**Pegar o trabalho num só comando** (`src/capivara/servicos/pipeline.py:110`). O `UPDATE ... WHERE status = 'recebido'` confere e muda o estado de uma vez. Se duas execuções chegarem juntas, só uma altera a linha, e a outra sai.
+**Pegar o trabalho num só comando** (`src/capivara/servicos/pipeline.py:115`). O `UPDATE ... WHERE status = 'recebido'` confere e muda o estado de uma vez. Se duas execuções chegarem juntas, só uma altera a linha, e a outra sai.
 
-**Conferir de novo antes de gravar** (`src/capivara/servicos/pipeline.py:140`). O modelo leva dezenas de segundos, e nesse tempo o contrato pode ter sido apagado. O resultado só é gravado se o contrato ainda estiver em `processando`.
+**Conferir de novo antes de gravar** (`src/capivara/servicos/pipeline.py:145`). O modelo leva dezenas de segundos, e nesse tempo o contrato pode ter sido apagado. O resultado só é gravado se o contrato ainda estiver em `processando`.
 
 **Sem transação aberta durante a espera.** O pipeline grava, fecha, chama o modelo e abre outra transação. Segurar uma conexão por 44 segundos esgotaria o pool com poucos contratos.
 
-**Resposta paga é guardada logo** (`src/capivara/servicos/pipeline.py:162`). O payload do modelo tem gravação própria. O resto vai numa transação só: ou entra tudo, ou nada.
+**Resposta paga é guardada logo** (`src/capivara/servicos/pipeline.py:167`). O payload do modelo tem gravação própria. O resto vai numa transação só: ou entra tudo, ou nada.
 
-**Blob antes do banco** (`src/capivara/servicos/pipeline.py:91`). Os dois não compartilham transação, então é preciso escolher qual sobra numa queda. Um arquivo sem linha no banco é ilegível, porque a chave não foi gravada. Uma linha sem arquivo seria um contrato quebrado.
+**Blob antes do banco** (`src/capivara/servicos/pipeline.py:96`). Os dois não compartilham transação, então é preciso escolher qual sobra numa queda. Um arquivo sem linha no banco é ilegível, porque a chave não foi gravada. Uma linha sem arquivo seria um contrato quebrado.
 
-**O que ficou pela metade vira erro** (`src/capivara/servicos/pipeline.py:127`). Na subida, o que estava em `recebido` ou `processando` passa para `erro`, e a pessoa envia de novo.
+**O que ficou pela metade vira erro** (`src/capivara/servicos/pipeline.py:132`). Na subida, o que estava em `recebido` ou `processando` passa para `erro`, e a pessoa envia de novo.
 
-**Erro sem conteúdo** (`src/capivara/servicos/pipeline.py:122`). Falhas previstas têm mensagem segura. Das outras, o log guarda o tipo e o caminho no código, e nunca a mensagem, que pode citar o contrato.
+**Erro sem conteúdo** (`src/capivara/servicos/pipeline.py:127`). Falhas previstas têm mensagem segura. Das outras, o log guarda o tipo e o caminho no código, e nunca a mensagem, que pode citar o contrato.
 
 **O PDF não toca o disco** (`src/capivara/main.py:38`). O Starlette grava uploads acima de 1 MB em arquivo temporário, em claro. Cifrar no banco e no blob não adiantaria nada. O limite foi elevado para manter o arquivo na memória, e a requisição grande demais é recusada antes de ser lida.
 

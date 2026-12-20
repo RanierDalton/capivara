@@ -18,17 +18,21 @@ O contrato diz que a ACME tem o CNPJ tal. Para saber se a empresa existe e está
 
 **Primeiro, o que não precisa de rede.** O dígito verificador é um cálculo (`src/capivara/servicos/validacao.py:28`). CNPJ com dígito errado nem é consultado. O mesmo código atende o CNPJ alfanumérico, porque cada letra vira um número com `ord(c) - 48`.
 
-**Cinco segundos e duas tentativas** (`src/capivara/adapters/brasilapi.py:104`). Só rede e 5xx são repetidos. Um 429 significa "devagar", e insistir pioraria.
+**Cinco segundos e duas tentativas** (`src/capivara/adapters/http.py:10`). Só rede e 5xx são repetidos. Um 429 significa "devagar", e insistir pioraria.
 
 **Falha vira estado, não exceção.** `validar_parte` (`src/capivara/servicos/validacao.py:75`) devolve `indeterminada`, com o motivo. No score, isso custa 25 pontos. Se custasse zero, derrubar a BrasilAPI seria um jeito de melhorar a nota.
 
-**"Não encontrado" também é "não sei"** (`src/capivara/adapters/brasilapi.py:93`). Testando a API real, um CEP inexistente devolveu 404 com a mensagem de que os serviços de origem falharam. Com CNPJ, a base é uma cópia da Receita, e uma empresa recém-aberta pode não estar nela.
+**"Não encontrado" também é "não sei"** (`src/capivara/adapters/brasilapi.py:94`). Testando a API real, um CEP inexistente devolveu 404 com a mensagem de que os serviços de origem falharam. Com CNPJ, a base é uma cópia da Receita, e uma empresa recém-aberta pode não estar nela.
 
-**O cache guarda só sucesso, com a hora original** (`src/capivara/adapters/brasilapi.py:101`). Guardar uma falha faria um tropeço de segundos durar 24 horas. E a data gravada é a da consulta de verdade, porque ela é a evidência.
+**O cache guarda só sucesso, com a hora original** (`src/capivara/adapters/brasilapi.py:102`). Guardar uma falha faria um tropeço de segundos durar 24 horas. E a data gravada é a da consulta de verdade, porque ela é a evidência.
 
-**Minimização na entrada.** A resposta de CNPJ traz nome, faixa etária e CPF parcial dos sócios. `RespostaCnpj` (`src/capivara/adapters/brasilapi.py:30`) só tem os campos que a validação usa. Dado pessoal que não entra não precisa ser protegido nem apagado.
+**Minimização na entrada.** A resposta de CNPJ traz nome, faixa etária e CPF parcial dos sócios. `RespostaCnpj` (`src/capivara/adapters/brasilapi.py:31`) só tem os campos que a validação usa. Dado pessoal que não entra não precisa ser protegido nem apagado.
 
 **CPF válido não é CPF confirmado.** Não há consulta pública de CPF. O resultado é `indeterminada` com fonte `algoritmo_local`, para ninguém ler "ativa" e achar que a Receita confirmou.
+
+**A segunda API, de sanções, tem a armadilha oposta.** No Portal da Transparência, "nada encontrado" é uma lista vazia, e é o resultado mais comum. Então tudo que não seja uma lista lida até o fim é falha: objeto de erro com status 200 (`src/capivara/adapters/transparencia.py:118`), registro de outra empresa, que denunciaria um filtro ignorado (`src/capivara/adapters/transparencia.py:127`), e mais páginas do que o limite. Um engano aqui não pareceria erro: pareceria uma empresa limpa.
+
+**Falha parcial guarda o que achou** (`src/capivara/adapters/transparencia.py:83`). Se o CEIS traz uma sanção e o CNEP cai, o resultado leva as duas coisas. Descartar tudo trocaria uma sanção conhecida por "não sei", e a nota cairia.
 
 ## Alternativas e por que não
 
@@ -36,6 +40,7 @@ O contrato diz que a ACME tem o CNPJ tal. Para saber se a empresa existe e está
 - **Parar a análise se a API cair:** mais rígido, mas deixaria o sistema refém de um serviço sem garantia.
 - **Redis para o cache:** sobrevive a reinício e serve a vários processos. Com um processo só, um dicionário basta.
 - **`tenacity` para o retry:** vale com espera crescente e várias regras. Para uma repetição, um laço é mais fácil de ler.
+- **Baixar a lista de sanções:** dispensaria a chave, mas traria para o banco milhares de pessoas que não são partes de contrato nenhum.
 - **Baixar a base da Receita:** elimina a dependência, mas são dezenas de gigabytes para atualizar todo mês.
 
 ## O que o mercado pergunta

@@ -15,8 +15,8 @@ O modelo leu "multa de R$ 50.000,00", e o contrato tem um aditivo que baixou par
 
 ## Como foi aplicado aqui
 
-**O que exige uma pessoa** (`src/capivara/servicos/revisao.py:92`). São quatro motivos:
-- `critico`: vigência, renovação e multa, sempre (`src/capivara/servicos/revisao.py:33`).
+**O que exige uma pessoa** (`src/capivara/servicos/revisao.py:95`). São quatro motivos:
+- `critico`: vigência, renovação e multa, sempre (`src/capivara/servicos/revisao.py:36`).
 - `nao_ancorado`: a citação não está no PDF.
 - `diverge`: a citação existe, mas diz outro valor.
 - `ambigua`: o modelo não soube dizer qual é a obrigação da cláusula.
@@ -25,19 +25,19 @@ O quarto motivo nasceu de uma medição. A mesma cláusula, no mesmo contrato, s
 
 O resto pode ser confirmado, mas não trava a conclusão. A consulta do contrato mostra o motivo em `pendencia`.
 
-**O que o modelo disse nunca é apagado** (`src/capivara/servicos/revisao.py:227`). A correção vai para `valor_corrigido`, e `valor_extraido` fica intacto. Comparar os dois mostra onde o modelo erra.
+**O que o modelo disse nunca é apagado** (`src/capivara/servicos/revisao.py:235`). A correção vai para `valor_corrigido`, e `valor_extraido` fica intacto. Comparar os dois mostra onde o modelo erra.
 
 **"Não consta" é diferente de "não corrigido".** Se o modelo inventou uma multa, a correção é dizer que ela não existe. Isso é gravado como texto vazio cifrado, e coluna nula significa que ninguém corrigiu.
 
-**Confirmar também deixa registro** (`src/capivara/servicos/revisao.py:209`). Uma linha com antes igual a depois prova que alguém olhou.
+**Confirmar também deixa registro** (`src/capivara/servicos/revisao.py:217`). Uma linha com antes igual a depois prova que alguém olhou.
 
-**Score novo, e não score alterado** (`src/capivara/servicos/revisao.py:256`). Cada revisão insere uma linha, com a versão e o hash das regras. No teste real, o contrato ficou com dois: 0 antes da revisão e 20 depois de registrar que a multa não tinha teto.
+**Score novo, e não score alterado** (`src/capivara/servicos/revisao.py:266`). Cada revisão insere uma linha, com a versão e o hash das regras. No teste real, o contrato ficou com dois: 0 antes da revisão e 20 depois de registrar que a multa não tinha teto.
 
-**Os fatos de fora só mudam com o documento** (`src/capivara/servicos/revisao.py:292`). O score usa a consulta cadastral já gravada. Consultar tudo de novo misturaria duas causas: a correção da pessoa e uma mudança na Receita. A exceção é a parte cujo CNPJ foi corrigido.
+**Os fatos de fora só mudam com o documento** (`src/capivara/servicos/revisao.py:306`). O score usa a consulta cadastral já gravada. Consultar tudo de novo misturaria duas causas: a correção da pessoa e uma mudança na Receita. A exceção é a parte cujo CNPJ foi corrigido.
 
-**Tudo ou nada** (`src/capivara/servicos/revisao.py:133`). Se falta um item obrigatório, nada é gravado, e a resposta lista o que falta.
+**Tudo ou nada** (`src/capivara/servicos/revisao.py:136`). Se falta um item obrigatório, nada é gravado, e a resposta lista o que falta.
 
-**Uma revisão por vez** (`src/capivara/servicos/revisao.py:115`). O `SELECT ... FOR UPDATE` trava o contrato. Sem isso, duas pessoas corrigindo juntas registrariam o mesmo "antes".
+**Uma revisão por vez** (`src/capivara/servicos/revisao.py:118`). O `SELECT ... FOR UPDATE` trava o contrato. Sem isso, duas pessoas corrigindo juntas registrariam o mesmo "antes".
 
 **A pessoa também erra.** O valor corrigido passa por conferência de formato (`src/capivara/servicos/conferencia.py:113`). "30/11/2028" no lugar de "2028-11-30" apagaria os alertas em silêncio.
 

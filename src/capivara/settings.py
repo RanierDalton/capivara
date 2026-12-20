@@ -27,6 +27,9 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     gemini_api_key: SecretStr | None = None
 
+    # Opcional: sem ela, sanções não são consultadas e o score declara a dimensão como ausente.
+    portal_transparencia_api_key: SecretStr | None = None
+
     llm_provider: Literal["anthropic", "gemini"] = "anthropic"
     llm_modelo: str | None = None  # vazio usa o padrão do provedor
 

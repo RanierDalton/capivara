@@ -16,7 +16,9 @@ from playwright.sync_api import Dialog, Locator, Page, Request, Route, expect, s
 from capivara.main import criar_app
 from capivara.servicos.expurgo import expurgar
 from capivara.servicos.pipeline import processar, receber
-from tests.fakes import ExtratorFake, deps_de_teste, resultado_da_extracao
+from tests.fakes import (
+    ExtratorFake, FakeSancoes, deps_de_teste, resultado_da_extracao, sancao,
+)
 from tests.fixtures import extracoes
 from tests.fixtures import gerar_ndas as ndas
 
@@ -53,8 +55,8 @@ def abrir(chrome, abrir_sessao):
     """Sobe a aplicação e abre a tela. No fim, nenhum teste pode ter deixado erro de script."""
     abertos, erros = [], []
 
-    def _abrir(dados: dict | None = None, extrator=None) -> SimpleNamespace:
-        deps = deps_de_teste(abrir_sessao, dados)
+    def _abrir(dados: dict | None = None, extrator=None, sancoes=None) -> SimpleNamespace:
+        deps = replace(deps_de_teste(abrir_sessao, dados), sancoes=sancoes)
         if extrator:
             deps = replace(deps, extrator=extrator)
         contexto_servidor = servidor(deps)
@@ -79,8 +81,8 @@ def abrir(chrome, abrir_sessao):
 @pytest.fixture
 def em_revisao(abrir):
     """Um contrato já analisado, aberto na tela."""
-    def _abrir(dados: dict | None = None) -> SimpleNamespace:
-        t = abrir(dados)
+    def _abrir(dados: dict | None = None, sancoes=None) -> SimpleNamespace:
+        t = abrir(dados, sancoes=sancoes)
         t.id = receber(ndas.nda_completo(), "NDA", t.deps)
         processar(t.id, t.deps)
         t.pagina.goto(f"{t.url}/#/contratos/{t.id}")
@@ -251,6 +253,30 @@ def test_prazo_indeterminado_nao_aparece_como_nao_consta(em_revisao):
     concluir(p).click()
     expect(p.get_by_text("Revisão registrada.")).to_be_visible()
     assert campo(consultar(t), "vigencia_meses")["valor"] == "indeterminado"
+
+
+def test_sancoes_aparecem_no_resumo_e_na_parte(em_revisao):
+    com_sancao = sancao(orgao="<b>Prefeitura</b>")
+    p = em_revisao(sancoes=FakeSancoes({"99777555000101": [com_sancao]})).pagina
+    expect(p.get_by_text("BETA SERVIÇOS S.A. tem sanção em vigor no CEIS ou no CNEP.")).to_be_visible()
+    p.get_by_text("Partes (2)").click()
+    beta = item(p, "BETA SERVIÇOS S.A. (receptora)")
+    expect(beta).to_contain_text("CEIS: Impedimento <b>Prefeitura</b>. Em vigor. Início: 10/01/2026")
+    expect(beta).to_contain_text("não de contratos entre empresas")
+    link = beta.get_by_role("link", name="Ver publicação")
+    expect(link).to_have_attribute("href", "https://exemplo.invalid/do")
+    expect(link).to_have_attribute("rel", "noopener noreferrer")
+    acme = item(p, "ACME TECNOLOGIA LTDA (reveladora)")
+    expect(acme).to_contain_text("Nenhuma sanção encontrada")
+    expect(acme).to_contain_text("não é uma certidão negativa")
+
+
+def test_consulta_de_sancoes_incompleta_nao_parece_limpa(em_revisao):
+    p = em_revisao(sancoes=FakeSancoes(falha="CEIS: tempo esgotado")).pagina
+    p.get_by_text("Partes (2)").click()
+    acme = item(p, "ACME TECNOLOGIA LTDA (reveladora)")
+    expect(acme).to_contain_text("Consulta de sanções incompleta. CEIS: tempo esgotado.")
+    expect(acme).not_to_contain_text("Nenhuma sanção")
 
 
 def test_desfazer_bloqueia_a_conclusao_de_novo(em_revisao):

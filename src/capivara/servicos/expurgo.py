@@ -8,7 +8,7 @@ from uuid import UUID
 
 import sqlalchemy as sa
 
-from capivara.db.models import Alerta, Contrato, Parte, ValidacaoCadastral
+from capivara.db.models import Alerta, ConsultaDeSancoes, Contrato, Parte, ValidacaoCadastral
 from capivara.servicos.pipeline import Deps
 from capivara.servicos.revisao import ContratoInexistente
 
@@ -34,6 +34,8 @@ def expurgar(contrato_id: UUID, deps: Deps) -> None:
         partes = sa.select(Parte.id).where(Parte.contrato_id == contrato_id)
         s.execute(sa.update(ValidacaoCadastral).where(ValidacaoCadastral.parte_id.in_(partes))
                   .values(resultado_bruto={}))
+        s.execute(sa.update(ConsultaDeSancoes).where(ConsultaDeSancoes.parte_id.in_(partes))
+                  .values(cnpj=None, registros=[]))
         s.execute(sa.update(Parte).where(Parte.contrato_id == contrato_id).values(
             nome_razao_social=None, papel_contrato=None, cnpj=None, cpf_mascarado=None,
             cpf_hash=None, parte_ref=None,

@@ -19,7 +19,7 @@ Um LLM lê contratos bem, mas pode inventar. Aqui, nada do que ele diz é aceito
 5. **O conteúdo fica cifrado**, com uma chave por contrato. Apagar o contrato destrói a chave.
 
 ```
-PDF → texto → LLM → citação e valor conferidos → CNPJ na BrasilAPI → score → revisão humana
+PDF → texto → LLM → citação e valor conferidos → CNPJ na BrasilAPI e no CEIS/CNEP → score → revisão humana
 ```
 
 ## Como rodar
@@ -57,6 +57,16 @@ uv run uvicorn capivara.main:app --port 8765
 Abra `http://127.0.0.1:8765` para enviar e revisar contratos. A documentação da API fica em `/docs`.
 
 > **Camada gratuita do Gemini:** o Google pode usar e revisar o que for enviado. Use só NDAs fictícios. Contrato real exige a camada paga.
+
+### Sanções no CEIS e no CNEP (opcional)
+
+Sem chave, o score diz que sanções não foram avaliadas. Para consultá-las, peça a chave gratuita no [cadastro da API do Portal da Transparência](https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email) e coloque-a em `PORTAL_TRANSPARENCIA_API_KEY`, no `.env`. Antes do primeiro uso, confira se a API responde como os testes supõem. É grátis e leva poucos segundos:
+
+```powershell
+uv run python -m tests.verificar_sancoes
+```
+
+Só CNPJ é consultado. Sanção em vigor leva a faixa a pelo menos "alto", e uma consulta limpa nunca baixa a nota. "Nada encontrado" não é certidão negativa, e essas sanções tratam de contratos com o poder público, não de contratos entre empresas.
 
 ### Ver a tela sem chave de API
 
@@ -100,7 +110,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 uv run pytest
 ```
 
-Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Nove testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
+Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Doze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
 
 ```powershell
 uv run pytest -m "not integracao"
@@ -168,17 +178,38 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 
 ## O que a Fase 0 não faz
 
-- Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.
+- Não consulta processos judiciais. O score declara essa dimensão como ausente.
+- Sanções no CEIS e no CNEP só são consultadas com a chave do Portal da Transparência, e só para CNPJ.
 - CPF tem só o dígito verificador conferido, porque não há fonte pública que o confirme.
 - Não lê PDF digitalizado (sem OCR). Ele termina em erro, antes de gastar com o modelo.
 - Só NDA, e nenhum alerta é enviado: eles ficam gravados.
 - Na revisão, só o documento da parte pode ser corrigido; nome e papel, não.
+
+## Fontes que o Capivara não consulta, e por quê
+
+Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informação útil. Em cada uma, o obstáculo é legal, contratual ou de custo, e não técnico. Nenhuma tem código no projeto: sem acesso, um adaptador seria um palpite que só passaria em teste simulado.
+
+| Fonte | O que traz | O que exige | Custo |
+|---|---|---|---|
+| [Serasa Experian](https://www.serasaexperian.com.br/solucoes/consulta-de-cnpj-serasa-experian) | Score, dívidas e protestos | Contrato comercial; o [formato da integração](https://www.serasaexperian.com.br/portal-integracao/) vem do representante | De R$ 15,99 a R$ 59,99 por consulta, no site |
+| [Boa Vista (Equifax)](https://developer.equifax.com/node/127747) | Score e pendências | Cadastro; a documentação da API exige login | Não publicado; um revendedor cobra R$ 14,03 por CNPJ |
+| SPC Brasil | Score e pendências | Não há documentação pública da API | Não publicado |
+| [Serpro, Consulta CPF](https://www.gov.br/pt-br/servicos/obter-solucao-de-consulta-de-dados-de-cadastro-de-pessoa-fisica-cpf) | Situação do CPF na Receita | Só empresa ou órgão público, com certificado e-CNPJ | Cerca de R$ 0,66 por consulta na primeira faixa (tabela de 06/2024) |
+| [PGFN, dívida ativa](https://www.gov.br/pgfn/pt-br/assuntos/divida-ativa-da-uniao/transparencia-fiscal-1/dados-abertos) | Débitos inscritos na dívida ativa da União | Nada: são dados abertos, em arquivos | Grátis, atualizado a cada trimestre |
+
+**Score de crédito tem limite na lei, não só no contrato.** A [Lei 12.414](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2011/lei/L12414.htm) permite usar esses dados só para analisar risco de crédito ou de transação com risco financeiro (art. 7º), e só por quem tem ou pretende ter relação comercial ou de crédito com o consultado (art. 15). Um NDA, em geral, não envolve risco financeiro. Essa é a minha leitura da lei, não um parecer jurídico.
+
+**Duas outras ficam de fora por outros motivos.** A situação cadastral no site da Receita exige captcha, e usar robô ali viola os termos do site. Antecedente criminal só sai a pedido da própria pessoa, com a conta gov.br dela.
+
+**Se uma delas entrar,** a PGFN é a candidata mais realista: grátis e sem contrato. O custo é baixar e manter os arquivos atualizados, com dados de muita gente que não é parte de contrato nenhum.
 
 ## Dívidas conhecidas
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
 - **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
+- **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.
+- **Sanção não é consultada de novo sozinha.** A revisão reusa a consulta da análise, e só um CNPJ corrigido volta ao Portal.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.

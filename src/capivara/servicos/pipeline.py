@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from capivara.adapters.blob import BlobStore, S3BlobStore
 from capivara.adapters.brasilapi import BrasilApi, ClienteCadastral
 from capivara.adapters.extrator import Extrator, ExtratorLlm, criar_provedor
+from capivara.adapters.transparencia import ClienteSancoes, ConsultaSancoes, PortalTransparencia
 from capivara.crypto.envelope import (
     cifrar, cifrar_texto, decifrar, desembrulhar, embrulhar, gerar_dek,
 )
@@ -35,6 +36,7 @@ from capivara.llm.provedor import FalhaDeExtracao, Limites, PdfGrandeDemais
 from capivara.servicos.alertas import derivar_alertas
 from capivara.servicos.ancoragem import verificar_ancoragem
 from capivara.servicos.conferencia import conferir_valor
+from capivara.servicos.sancoes import consultar_sancoes, para_linha
 from capivara.servicos.score import ConfigScore, Score, calcular, carregar_config
 from capivara.servicos.texto import PdfInvalido, SemCamadaDeTexto, extrair_texto
 from capivara.servicos.validacao import (
@@ -66,11 +68,13 @@ class Deps:
     config_score: ConfigScore
     limites: Limites
     hoje: Callable[[], date] = _hoje_no_brasil
+    sancoes: ClienteSancoes | None = None  # None: sem chave, não consulta
 
 
 def montar_deps(settings: Settings) -> Deps:
     """Falha aqui, na subida, se faltar chave ou se o arquivo de regras estiver errado."""
     provedor = criar_provedor(settings)
+    chave_do_portal = settings.portal_transparencia_api_key
     return Deps(
         abrir_sessao=sessionmaker(get_engine()),
         blob=S3BlobStore(settings),
@@ -80,6 +84,7 @@ def montar_deps(settings: Settings) -> Deps:
         pepper=carregar_pepper(settings),
         config_score=carregar_config(settings.score_config_path),
         limites=provedor.limites,
+        sancoes=PortalTransparencia(chave_do_portal) if chave_do_portal else None,
     )
 
 
@@ -165,16 +170,22 @@ def _analisar(contrato_id: UUID, chave: str, dek_embrulhada: bytes, deps: Deps) 
 
     extracao = resultado.extracao
     validacoes = [validar_parte(p, deps.cadastro) for p in extracao.partes]
-    score = calcular(validacoes, extracao.clausulas, extracao.campos, deps.config_score)
+    sancoes = [consultar_sancoes(p, deps.sancoes) for p in extracao.partes]
+    score = calcular(
+        validacoes, extracao.clausulas, extracao.campos, deps.config_score,
+        sancoes=[c and c[1] for c in sancoes],
+    )
     with deps.abrir_sessao() as s, s.begin():
         # D6: vigência, renovação e multa sempre passam por uma pessoa.
         if _atualizar_em_andamento(s, contrato_id, status="aguardando_revisao"):
-            _gravar(s, contrato_id, extracao, validacoes, score, texto, dek, deps)
+            _gravar(s, contrato_id, extracao, validacoes, sancoes, score, texto, dek, deps)
 
 
 def _gravar(
     s: Session, contrato_id: UUID, extracao: ExtracaoNDA,
-    validacoes: list[ResultadoValidacao | None], score: Score, texto: str, dek: bytes, deps: Deps,
+    validacoes: list[ResultadoValidacao | None],
+    sancoes: list[tuple[str, ConsultaSancoes] | None], score: Score, texto: str, dek: bytes,
+    deps: Deps,
 ) -> None:
     def cifrado(valor: str | None) -> bytes | None:
         return None if valor is None else cifrar_texto(valor, dek)
@@ -193,6 +204,9 @@ def _gravar(
     s.add_all(
         linha_de_validacao(parte.id, v)
         for parte, v in zip(partes, validacoes, strict=True) if v is not None
+    )
+    s.add_all(
+        para_linha(parte.id, *c) for parte, c in zip(partes, sancoes, strict=True) if c is not None
     )
     s.add_all(
         CampoExtraido(
