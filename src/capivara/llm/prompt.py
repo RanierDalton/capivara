@@ -45,3 +45,10 @@ clausulas: um item para cada tipo do checklist, sempre os nove:
 Em presente, use "ausente" se o documento não trata do assunto e "ambigua" se trata de forma \
 vaga, contraditória ou que não permite saber a obrigação concreta.
 """
+
+# Só entra na segunda tentativa, quando o provedor bloqueia a resposta por cópia (D37).
+CITACOES_CURTAS = """
+Nesta resposta, cada trecho_fonte deve ser o menor possível: de 4 a 8 palavras seguidas, copiadas \
+literalmente. Em campos, essas palavras precisam incluir o valor. Em risco_detectado, use as \
+suas próprias palavras, sem repetir o documento.
+"""

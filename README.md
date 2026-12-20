@@ -128,6 +128,18 @@ uv run python -m tests.medicao --chamadas 6
 
 As respostas ficam em `tests/fixtures/medicoes/`. Com `--recalcular` e o arquivo, a conta é refeita de graça.
 
+**Há também cinco NDAs com texto de outras pessoas:** modelos públicos da UFG, PGE-SP, Unicamp, USP e Município de Joinville, preenchidos com dados fictícios. O texto é de terceiros e não fica no repositório. Este comando baixa os arquivos de graça; sem eles, os testes que os leem são pulados:
+
+```powershell
+uv run python -m tests.fixtures.modelos_publicos
+```
+
+A medição com eles é paga, como a outra:
+
+```powershell
+uv run python -m tests.medicao --chamadas 5 --casos publico_ufg publico_pge_sp publico_unicamp publico_usp publico_joinville
+```
+
 ### O que as respostas reais mostraram
 
 Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas vezes cada.
@@ -148,6 +160,10 @@ Depois dessa medição, duas correções: cláusula ambígua passou a exigir rev
 
 O modelo apontou as contradições entre o quadro e o corpo e não caiu nos números enganosos. Os textos continuam fictícios, e o gabarito foi ajustado uma vez, com o motivo em D32 no design. Em 3 de 14 pedidos, o provedor estava indisponível ou no limite de uso.
 
+**Nos NDAs escritos por outras pessoas**, em 2026-12-20, quatro dos cinco contratos tiveram resposta na primeira tentativa: 76 itens, nenhum errado. Em 5 deles o texto permite duas leituras, e as duas valiam. O código desconfiou de uma citação, e com razão: o modelo tinha pulado uma palavra. O quinto foi sempre bloqueado pelo Gemini, que recusa respostas parecidas demais com texto já publicado.
+
+Para esse caso, o sistema agora tenta uma segunda vez, pedindo citações curtas. Com isso, o quinto contrato teve resposta: 17 de 19 itens certos. Nos outros dois, o modelo chamou de ambígua uma cláusula que o gabarito dava como presente, e os dois iriam para revisão humana.
+
 ## O que a Fase 0 não faz
 
 - Não consulta processos judiciais nem listas de sanções. O score declara essas dimensões como ausentes.
@@ -158,6 +174,8 @@ O modelo apontou as contradições entre o quadro e o corpo e não caiu nos núm
 
 ## Dívidas conhecidas
 
+- **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
+- **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela não tem teste automático de navegador.** Rotas e cabeçalhos têm; cliques e formulários foram testados à mão.

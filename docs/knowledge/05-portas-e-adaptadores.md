@@ -34,10 +34,10 @@ class BlobStore(Protocol):
 - **O store não conhece a chave de criptografia.** Ele recebe bytes já cifrados, então um defeito nele não expõe conteúdo.
 - **Teste de contrato.** Os testes de comportamento em `tests/test_blob.py` rodam duas vezes, contra o fake e contra o MinIO. É o que autoriza o resto da suíte a confiar no fake.
 
-**O mesmo padrão escolhe o LLM.** `LlmProvider` (`src/capivara/llm/provedor.py:57`) tem duas implementações, Anthropic e Gemini, e `criar_provedor` (`src/capivara/adapters/extrator.py:39`) escolhe uma pela variável `LLM_PROVIDER`. Trocar de algoritmo atrás de uma interface, por configuração, é o padrão **Strategy**.
+**O mesmo padrão escolhe o LLM.** `LlmProvider` (`src/capivara/llm/provedor.py:61`) tem duas implementações, Anthropic e Gemini, e `criar_provedor` (`src/capivara/adapters/extrator.py:44`) escolhe uma pela variável `LLM_PROVIDER`. Trocar de algoritmo atrás de uma interface, por configuração, é o padrão **Strategy**.
 
 - **O que varia fica na estratégia:** formato da chamada, limites de PDF, preços, como a recusa aparece.
-- **O que não varia fica fora dela:** prompt, esquema e validação estão em `ExtratorLlm` (`src/capivara/adapters/extrator.py:50`). Copiados em cada provedor, eles divergiriam com o tempo.
+- **O que não varia fica fora dela:** prompt, esquema e validação estão em `ExtratorLlm` (`src/capivara/adapters/extrator.py:55`). Copiados em cada provedor, eles divergiriam com o tempo.
 - **Duas portas, dois níveis.** O pipeline conhece `Extrator`, que devolve um NDA. Só o extrator conhece `LlmProvider`, que devolve texto.
 
 ## Alternativas e por que não

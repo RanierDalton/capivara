@@ -623,6 +623,71 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
 9. **Verificação:** rotas, cabeçalhos e a ausência de `innerHTML` têm teste automático. O
    comportamento da tela foi testado à mão no navegador, e nada na CI o repete.
 
+**D35 — Medição em textos de outras pessoas (2026-12-20).** Responde ao item 8 de D32: até aqui,
+prompt, contrato e gabarito tinham o mesmo autor.
+
+1. **Cinco modelos públicos, de cinco autores:** UFG, PGE-SP, Unicamp, USP e Município de
+   Joinville. Um sexto, da Secretaria de Agricultura de SP, repete o da PGE-SP e ficou de fora.
+2. **O texto deles não entra no repositório.** Só o da PGE-SP traz licença, que pede crédito e uso
+   não comercial. Nos outros não encontramos nenhuma. Aqui ficam o endereço, a impressão digital
+   do texto, o que preenchemos e citações curtas no gabarito.
+3. **Instituições, pessoas, CNPJs e a patente citada foram trocados** por nomes fictícios. Sobra a
+   redação do autor, que é o que interessa medir. A diagramação é nossa, e não a original.
+4. **O gabarito foi escrito antes de qualquer resposta do modelo.** Estes textos são vagos, e onde
+   cabem duas leituras as duas valem, com o motivo no código. Isso torna o teste mais brando
+   nesses itens: um acerto ali prova pouco.
+5. **Custo da escolha:** sem os arquivos, os testes que leem esses contratos são pulados, e a CI
+   está nesse caso. Se a instituição mudar o texto, o download é recusado até reler o gabarito.
+6. **O que estes textos já mostraram, sem chamar o modelo:** sigilo "por tempo indeterminado"
+   aparece em dois dos cinco, e o formato da extração só aceita meses. O valor sai nulo, e a tela
+   mostra "Não consta no contrato", o que é falso. Fica como pendência.
+7. **O que continua descoberto:** nenhum dos cinco tem multa em dinheiro, e todos vêm do setor
+   público. NDA entre empresas, com multa e negociação, segue sem medição.
+
+**D36 — Resultado nos textos de outras pessoas (2026-12-20).** Cinco chamadas ao `gemini-helium`,
+uma por contrato. Quatro responderam, por US$ 0,20 a preço de tabela.
+
+1. **76 itens, nenhum errado.** O gabarito não mudou depois de ver as respostas. Em 5 dos 76, o
+   acerto depende da segunda leitura que D35 já aceitava; nos outros 71, é a leitura principal.
+2. **Um aviso do código, e procedente:** o modelo trocou "e que esta perdurará" por "e esta
+   perdurará" ao citar o contrato da UFG. O valor estava certo, e a citação não era literal.
+3. **O contrato da Unicamp foi recusado pelo Gemini, com motivo `RECITATION`:** a resposta repetia
+   texto que ele reconhece como publicado. Pedimos citação literal, e NDA costuma ser feito de
+   texto padrão, então isso pode atingir contrato real. Há relatos do mesmo bloqueio em documentos
+   jurídicos de quem os enviou. **Repetir o mesmo pedido não resolve:** mais três tentativas no
+   mesmo dia, três recusas (4 de 4), sem nenhum texto de volta. Que a causa seja a citação
+   literal é hipótese, ainda sem teste.
+4. **Hoje, essa recusa encerra a análise em `erro`**, com um motivo que o usuário não entende. E a
+   medição não soma o custo de um pedido recusado: pela entrada, US$ 0,006 cada, a preço de tabela.
+5. **O que isto não prova:** uma resposta por contrato não mede variação, e quatro contratos são
+   poucos. Continuam sem medição os itens de D35.7.
+
+**D37 — Segunda tentativa quando a resposta é bloqueada por cópia (2026-12-20).** Muda D20 e
+resolve o item 4 de D36.
+
+1. **Só no bloqueio por cópia, e uma vez só**, o extrator repete o pedido com uma instrução a mais:
+   citações de 4 a 8 palavras. As outras recusas seguem sem repetição. O primeiro pedido não
+   mudou, então as medições anteriores continuam valendo.
+2. **Funcionou no contrato da Unicamp:** a primeira tentativa foi bloqueada, pela quinta vez em
+   cinco, e a segunda respondeu. Custou US$ 0,053, somadas as duas. Isso apoia a hipótese da
+   citação literal, mas é um contrato e uma resposta.
+3. **Resultado: 17 de 19 itens certos.** Nos outros dois, vigência e cessão, o modelo respondeu
+   "ambígua" e o gabarito dizia "presente". O motivo dele tem base no texto: a cláusula 7.1 só dá
+   prazo ao sigilo, e a 8.2 proíbe a cessão que a 8.3 admite com aprovação. O gabarito não mudou,
+   porque a resposta já tinha sido vista. Os dois contam como erro.
+4. **A medição tinha um defeito:** não aplicava a regra de D33.1, e dizia que ninguém olharia uma
+   cláusula ambígua. No sistema, ela vai para revisão. Corrigido, e as contas antigas não mudaram.
+5. **O que se perde:** citação curta mostra menos contexto a quem revisa. A da vigência ancorou sem
+   trazer o prazo. Se a segunda tentativa também for bloqueada, a análise termina em erro, agora
+   com uma mensagem que explica o motivo.
+6. **O custo de uma falha vem no próprio erro** e entra no teto da medição. No sistema, ele
+   continua só no log.
+7. **As respostas gravadas dos contratos públicos têm as citações cortadas** em até 8 palavras,
+   porque o texto é de terceiros. O corte mantém o veredito do código sobre cada citação, e a
+   conta saiu igual. Se nenhum pedaço de 8 palavras mantiver o veredito, a citação é omitida e
+   o item fica como não ancorado. A citação inteira se perde. Para não misturar as pastas, casos
+   públicos e fictícios são medidos em separado.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

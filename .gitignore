@@ -11,3 +11,6 @@ storage/
 
 # Contratos nunca vao para o git
 *.pdf
+
+# Modelos publicos de NDA: o texto e de terceiros
+tests/fixtures/modelos/

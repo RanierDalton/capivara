@@ -1,10 +1,12 @@
 """Garante, de graça, que a medição mede: os PDFs têm a dificuldade prometida e a conta fecha."""
 
 import json
+from decimal import Decimal
 
 import pytest
 
 from capivara.llm.esquema import ExtracaoNDA
+from capivara.llm.provedor import ExtracaoRecusada
 from capivara.servicos.ancoragem import verificar_ancoragem
 from capivara.servicos.texto import contar_paginas, extrair_texto
 from tests import medicao
@@ -108,26 +110,84 @@ def test_relatorio_soma_todos_os_itens():
     assert "0 de 114  errado, e ninguém" in relatorio(respostas)
 
 
+def test_clausula_dada_como_ambigua_por_engano_iria_para_revisao():  # D33.1
+    caso = medicao.CASOS["longo"]
+    resposta = medicao.resposta_perfeita(caso)
+    devolucao = next(c for c in resposta.clausulas if c.clausula_tipo == "devolucao")
+    devolucao.presente = "ambigua"
+    itens = medicao.avaliar(caso, resposta, extrair_texto(caso.gerar()))
+    assert {i.resultado for i in itens if i.nome == "cláusula devolucao"} == {"erro_so_revisao"}
+
+
 class ExtratorCaro:
     def __init__(self, *_):
         self.chamadas = 0
 
     def extrair(self, pdf):
-        from decimal import Decimal
         from types import SimpleNamespace
         self.chamadas += 1
         if self.chamadas == 2:
             raise RuntimeError("fora do ar")
-        return SimpleNamespace(modelo="m", custo_usd=Decimal("1.00"), payload_bruto="{}")
+        return SimpleNamespace(modelo="m", custo_usd=Decimal("1.00"), payload_bruto="{}",
+                               tentativas=1)
 
 
 def test_medicao_para_no_teto_e_guarda_o_que_pagou(monkeypatch):
     extrator = ExtratorCaro()
     monkeypatch.setattr(medicao, "ExtratorLlm", lambda _: extrator)
     monkeypatch.setattr(medicao, "criar_provedor", lambda _: None)
-    respostas, falhas = medicao.medir(["quadro_resumo"] * 9)
+    respostas, falhas, _ = medicao.medir(["quadro_resumo"] * 9)
     assert extrator.chamadas == 3 and len(respostas) == 2
     assert "fora do ar" in falhas[0] and "teto" in falhas[1]
+
+
+def test_gasto_com_falha_tambem_conta_para_o_teto(monkeypatch):
+    class SempreFalha:
+        chamadas = 0
+
+        def extrair(self, pdf):
+            self.chamadas += 1
+            erro = ExtracaoRecusada("bloqueada")
+            erro.custo_usd = Decimal("0.60")
+            raise erro
+
+    extrator = SempreFalha()
+    monkeypatch.setattr(medicao, "ExtratorLlm", lambda _: extrator)
+    monkeypatch.setattr(medicao, "criar_provedor", lambda _: None)
+    respostas, falhas, perdido = medicao.medir(["quadro_resumo"] * 9)
+    assert (extrator.chamadas, respostas, perdido) == (3, [], Decimal("1.80"))
+    assert "teto" in falhas[-1]
+
+
+def test_casos_publicos_e_ficticios_nao_se_misturam(monkeypatch):
+    monkeypatch.setattr(medicao, "medir", lambda _: pytest.fail("chamou o modelo"))
+    with pytest.raises(SystemExit):
+        medicao.main(["--chamadas", "2", "--casos", "longo", "publico_ufg"])
+
+
+def test_citacao_encurtada_mantem_o_veredito_do_codigo():
+    texto = "O prazo de vigência deste acordo será de 24 (vinte e quatro) meses, a contar da data"
+    inventada = texto.replace("será de", "é de")
+    resposta = medicao.encurtar_citacoes({"campos": [
+        {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": texto},
+        {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": inventada},
+        {"campo": "valor_multa", "valor": None, "trecho_fonte": None},
+    ]}, texto)
+    certa, errada, vazia = (c["trecho_fonte"] for c in resposta["campos"])
+    assert certa in texto and "24" in certa and len(certa.split()) == medicao.PALAVRAS
+    assert "é de" in errada and len(errada.split()) == medicao.PALAVRAS
+    assert vazia is None
+
+
+def test_citacao_que_nao_da_para_encurtar_e_omitida_e_continua_acusada():
+    # O erro está na primeira palavra e o número na nona: nenhum pedaço de 8 traz os dois.
+    texto = "O prazo de vigência deste acordo será de 24 (vinte e quatro) meses, a contar da data"
+    inventada = texto.replace("O prazo", "Um prazo")
+    [campo] = medicao.encurtar_citacoes({"campos": [
+        {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": inventada}]}, texto)["campos"]
+    assert campo["trecho_fonte"] == medicao.OMITIDA
+    assert len(medicao.OMITIDA.split()) <= medicao.PALAVRAS
+    assert medicao.verificar_ancoragem(medicao.OMITIDA, texto) == "nao_ancorado"
 
 
 @pytest.mark.parametrize("argumentos", [[], ["--chamadas", "0"], ["--chamadas", "19"]])

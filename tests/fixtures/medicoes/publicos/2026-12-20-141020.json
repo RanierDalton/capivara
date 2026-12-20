@@ -1,0 +1,149 @@
+{
+ "medido_em": "2026-12-20T14:10:20+00:00",
+ "versao_do_pedido": "41dd6061c94eb0e8",
+ "respostas": [
+  {
+   "caso": "publico_unicamp",
+   "modelo": "gemini-helium",
+   "custo_usd": "0.053022",
+   "tentativas": 2,
+   "resposta": {
+    "partes": [
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "BETA SERVIÇOS S.A.",
+      "documento": "99777555000101",
+      "papel_contrato": "receptora",
+      "cep": null,
+      "trecho_fonte": "BETA SERVIÇOS S.A., sociedade por ações, inscrita",
+      "pagina": 1
+     },
+     {
+      "tipo_pessoa": "PJ",
+      "nome_razao_social": "ACME TECNOLOGIA LTDA",
+      "documento": null,
+      "papel_contrato": "reveladora",
+      "cep": "01310100",
+      "trecho_fonte": "A RECEPTORA reconhece que a ACME TECNOLOGIA LTDA",
+      "pagina": 1
+     }
+    ],
+    "campos": [
+     {
+      "campo": "vigencia_inicio",
+      "valor": "2027-04-01",
+      "trecho_fonte": "Campinas, 1º de abril de 2027",
+      "pagina": 4
+     },
+     {
+      "campo": "vigencia_fim",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "vigencia_meses",
+      "valor": "60",
+      "trecho_fonte": "por um período de 05 (cinco) anos,",
+      "pagina": 4
+     },
+     {
+      "campo": "renovacao_automatica",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "prazo_sigilo_meses",
+      "valor": "60",
+      "trecho_fonte": "subsistirão por um período de 05 (cinco) anos,",
+      "pagina": 4
+     },
+     {
+      "campo": "prazo_aviso_denuncia_dias",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "valor_multa",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "campo": "multa_tem_teto",
+      "valor": null,
+      "trecho_fonte": null,
+      "pagina": null
+     }
+    ],
+    "clausulas": [
+     {
+      "clausula_tipo": "definicao_confidencial",
+      "presente": "presente",
+      "risco_detectado": "A definição é unilateral e abrangente, protegendo apenas informações da reveladora.",
+      "trecho_fonte": "São tidas como \"Informações Confidenciais\" todas as",
+      "pagina": 1
+     },
+     {
+      "clausula_tipo": "excecoes",
+      "presente": "presente",
+      "risco_detectado": "Não prevê exceções para desenvolvimento independente ou recebimento lícito de terceiros.",
+      "trecho_fonte": "A RECEPTORA não se obrigará a preservar",
+      "pagina": 2
+     },
+     {
+      "clausula_tipo": "vigencia",
+      "presente": "ambigua",
+      "risco_detectado": "Mistura o prazo do acordo com a duração das obrigações de sigilo.",
+      "trecho_fonte": "As obrigações de confidencialidade estipuladas neste instrumento",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "rescisao",
+      "presente": "ausente",
+      "risco_detectado": "Falta cláusula geral de rescisão antecipada e aviso prévio.",
+      "trecho_fonte": null,
+      "pagina": null
+     },
+     {
+      "clausula_tipo": "sigilo_pos_termino",
+      "presente": "ambigua",
+      "risco_detectado": "Não fica claro se o sigilo continua após um eventual encerramento do contrato.",
+      "trecho_fonte": "subsistirão por um período de 05 (cinco) anos,",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "devolucao",
+      "presente": "presente",
+      "risco_detectado": "Exige devolução apenas se não houver negócio, sem fixar prazo para cumprimento.",
+      "trecho_fonte": "deverão ser devolvidas ou destruídas, devendo emitir",
+      "pagina": 3
+     },
+     {
+      "clausula_tipo": "penalidade",
+      "presente": "ambigua",
+      "risco_detectado": "Não define multa nem limite de responsabilidade, remetendo prejuízos à apuração futura.",
+      "trecho_fonte": "cabendo a ela suportar os prejuízos aos",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "foro",
+      "presente": "presente",
+      "risco_detectado": "Elege foro distinto da sede declarada da receptora e do endereço indicado da reveladora.",
+      "trecho_fonte": "Fica eleito o Foro da Comarca de Campinas,",
+      "pagina": 4
+     },
+     {
+      "clausula_tipo": "cessao",
+      "presente": "ambigua",
+      "risco_detectado": "Contradiz-se ao proibir totalmente a cessão em um item e permiti-la com anuência no seguinte.",
+      "trecho_fonte": "não será cedido ou de qualquer outro modo",
+      "pagina": 4
+     }
+    ]
+   }
+  }
+ ]
+}
