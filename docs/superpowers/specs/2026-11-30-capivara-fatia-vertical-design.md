@@ -713,8 +713,10 @@ resolve o item 4 de D36.
 2. **Nenhuma coluna nova.** O valor já é texto cifrado, e o nome do campo continua o mesmo, para
    não quebrar contratos e respostas já gravados. O custo: um campo "em meses" traz uma palavra.
 3. **O código confere a palavra na citação:** prazo ou tempo indeterminado, perpétuo, vitalício,
-   sem prazo determinado. "Valor indeterminado" não serve. Uma forma não prevista vira "diverge" e
-   vai para uma pessoa. Uma negação ("não será perpétuo") passaria, como já passa com números.
+   sem prazo determinado. "Perpétuo" e "vitalício" precisam estar ligados ao sigilo ou ao prazo:
+   "licença perpétua" não serve. Uma forma não prevista vira "diverge" e vai para uma pessoa.
+   Continuam passando a negação ("não por prazo indeterminado") e o prazo indeterminado de outra
+   coisa, como já acontece com números.
 4. **Prazo misto:** se só parte das informações tem sigilo sem fim, como segredos de negócio, vale
    o número das demais. A parte sem fim não aparece no campo.
 5. **Não muda score nem alertas.** Sigilo sem fim pode ser bom ou ruim, conforme o lado de quem lê.

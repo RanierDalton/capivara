@@ -64,11 +64,24 @@ _PRAZO = re.compile(
 _REAIS = re.compile(r"r\$ ?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{2}))?(?![\d,]|\.\d)")
 _PERCENTUAL = re.compile(r"(?<![\d.,])(\d+(?:,\d+)?) ?(?:%|por cento\b)")
 _PERCENTUAL_EXTENSO = re.compile(rf"(?<!\w)({_SEQUENCIA}) por cento\b")
-# Exige a palavra de tempo por perto: "valor indeterminado" não é prazo.
+# Prazo sem fim. "Perpétuo" e parecidos só valem ligados ao sigilo ou ao prazo, porque um NDA
+# também pode trazer "licença perpétua". Entre os dois só entram as palavras de `_LIGACAO`: o
+# que não estiver aqui, até um "não", deixa a conferência em dúvida e chama uma pessoa.
+_DURA = (
+    r"(?:sigilo|segredo|confidencialidade|obrigac(?:ao|oes)|dever(?:es)?"
+    r"|prazo|tempo|periodo|duracao|vigencia)"
+)
+_LIGACAO = (
+    r"(?:e|sao|sera|serao|de|em|por|com|tem|tera|terao|carater|natureza|forma|modo|deste|desta"
+    r"|neste|nesta|acordo|termo|contrato|instrumento|previst[oa]s?|estabelecid[oa]s?"
+    r"|(?:subsist|perdur|permanec|persist|vigor|dur)\w{1,6})"
+)
 _SEM_FIM = re.compile(
     r"\b(?:(?:prazo|tempo|periodo|duracao|vigencia) (?:indeterminad|indefinid)[oa]"
-    r"|indeterminadamente|indefinidamente|perpetu(?:[oa]s?|amente|idade)|vitalici[oa]s?"
-    r"|sem prazo (?:determinado|definido))\b"
+    r"|sem prazo (?:determinado|definido)"
+    rf"|{_DURA}(?: {_LIGACAO}){{0,8}} "
+    r"(?:perpetu(?:[oa]s?|amente)|vitalici[oa]s?|indeterminadamente|indefinidamente)"
+    rf"|perpetuidade d(?:e|o|a|os|as) {_DURA})\b"
 )
 
 _PARA_MESES = {"mes": 1, "ano": 12}

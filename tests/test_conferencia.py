@@ -36,7 +36,10 @@ from capivara.servicos.conferencia import conferir_valor
     ("prazo_sigilo_meses", "indeterminado", "manter sigilo por tempo indeterminado"),
     ("prazo_sigilo_meses", "indeterminado", "permanecem válidas por prazo\nindeterminado"),
     ("prazo_sigilo_meses", "indeterminado", "o dever de sigilo é perpétuo"),
-    ("prazo_sigilo_meses", "indeterminado", "subsistirá em caráter vitalício"),
+    ("prazo_sigilo_meses", "indeterminado", "o dever de segredo subsistirá em caráter vitalício"),
+    ("prazo_sigilo_meses", "indeterminado",
+     "as obrigações de confidencialidade previstas neste termo são perpétuas"),
+    ("prazo_sigilo_meses", "indeterminado", "Vigência e perpetuidade do sigilo"),
     ("prazo_sigilo_meses", "indeterminado", "o sigilo perdurará indefinidamente"),
     ("vigencia_meses", "indeterminado", "vigorará sem prazo determinado"),
 ])
@@ -76,6 +79,15 @@ def test_confere(campo, valor, trecho):
                  id="nao-diz-o-prazo"),
     pytest.param("prazo_sigilo_meses", "indeterminado", "multa em valor indeterminado",
                  id="outra-coisa-indeterminada"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "multa perpétua", id="multa-perpetua"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "penalidade vitalícia",
+                 id="penalidade-vitalicia"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "mantido o sigilo, concede licença perpétua e irrevogável", id="licenca-perpetua"),
+    pytest.param("prazo_sigilo_meses", "indeterminado",
+                 "poderá armazenar indefinidamente as cópias", id="outro-verbo"),
+    pytest.param("prazo_sigilo_meses", "indeterminado", "o dever de sigilo não é perpétuo",
+                 id="negado"),
     pytest.param("prazo_sigilo_meses", "36", "por tempo indeterminado", id="numero-inventado"),
     pytest.param("prazo_aviso_denuncia_dias", "indeterminado", "aviso por prazo indeterminado",
                  id="so-vale-para-meses"),
@@ -97,11 +109,12 @@ def test_booleano_fora_do_formato_diverge():
     assert conferir_valor("multa_tem_teto", "talvez", "limitada a esse valor") == "diverge"
 
 
-@pytest.mark.parametrize("repetido", ["vinte e ", "dois mil e vinte e sete ", "dez e dez "])
+@pytest.mark.parametrize("repetido", ["vinte e ", "dois mil e vinte e sete ", "dez e dez ",
+                                      "sigilo de prazo "])
 def test_trecho_hostil_nao_trava_a_conferencia(repetido):
     inicio = perf_counter()
     for campo, valor in (("valor_multa", "5%"), ("vigencia_fim", "2027-01-01"),
-                         ("vigencia_meses", "7")):
+                         ("vigencia_meses", "7"), ("vigencia_meses", "indeterminado")):
         assert conferir_valor(campo, valor, repetido * 3000) == "diverge"
     assert perf_counter() - inicio < 5  # sem o limite de repetições, passava de um minuto
 
