@@ -167,7 +167,7 @@ def test_casos_publicos_e_ficticios_nao_se_misturam(monkeypatch):
 
 def test_citacao_encurtada_mantem_o_veredito_do_codigo():
     texto = "O prazo de vigência deste acordo será de 24 (vinte e quatro) meses, a contar da data"
-    inventada = texto.replace("deste acordo", "do acordo")
+    inventada = texto.replace("será de", "é de")
     resposta = medicao.encurtar_citacoes({"campos": [
         {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": texto},
         {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": inventada},
@@ -175,8 +175,19 @@ def test_citacao_encurtada_mantem_o_veredito_do_codigo():
     ]}, texto)
     certa, errada, vazia = (c["trecho_fonte"] for c in resposta["campos"])
     assert certa in texto and "24" in certa and len(certa.split()) == medicao.PALAVRAS
-    assert "do acordo" in errada and len(errada.split()) < len(inventada.split())
+    assert "é de" in errada and len(errada.split()) == medicao.PALAVRAS
     assert vazia is None
+
+
+def test_citacao_que_nao_da_para_encurtar_e_omitida_e_continua_acusada():
+    # O erro está na primeira palavra e o número na nona: nenhum pedaço de 8 traz os dois.
+    texto = "O prazo de vigência deste acordo será de 24 (vinte e quatro) meses, a contar da data"
+    inventada = texto.replace("O prazo", "Um prazo")
+    [campo] = medicao.encurtar_citacoes({"campos": [
+        {"campo": "vigencia_meses", "valor": "24", "trecho_fonte": inventada}]}, texto)["campos"]
+    assert campo["trecho_fonte"] == medicao.OMITIDA
+    assert len(medicao.OMITIDA.split()) <= medicao.PALAVRAS
+    assert medicao.verificar_ancoragem(medicao.OMITIDA, texto) == "nao_ancorado"
 
 
 @pytest.mark.parametrize("argumentos", [[], ["--chamadas", "0"], ["--chamadas", "19"]])

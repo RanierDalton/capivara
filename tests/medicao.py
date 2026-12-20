@@ -38,6 +38,7 @@ PASTA_PUBLICOS = PASTA / "publicos"  # refazer esta conta exige os modelos baixa
 TETO_USD = Decimal("1.50")  # por execução; confere entre uma rodada e a próxima
 SIMULTANEAS = 3
 PALAVRAS = 8  # tamanho das citações de texto de terceiros nas respostas gravadas
+OMITIDA = "[citação longa omitida]"  # não está em contrato nenhum, então o código a acusa
 
 Resultado = Literal["certo", "alarme_falso", "erro_avisado", "erro_so_revisao", "erro_silencioso"]
 EXPLICACAO: dict[Resultado, str] = {
@@ -233,8 +234,9 @@ def gravadas(arquivo: Path) -> list[dict]:
 def encurtar_citacoes(resposta: dict, texto: str) -> dict:
     """Corta as citações de texto de terceiros, que vão para um repositório público.
 
-    De cada uma fica o pedaço mais curto, a partir de `PALAVRAS` palavras, em que o código
-    chega ao mesmo veredito que na citação inteira.
+    De cada uma fica um pedaço de `PALAVRAS` palavras em que o código chega ao mesmo veredito
+    que na citação inteira. Se não houver, ela é omitida: o limite vale sempre, e o item
+    aparece como não ancorado em vez de passar por certo.
     """
     def veredito(item: dict, trecho: str) -> tuple:
         return verificar_ancoragem(trecho, texto), (
@@ -243,12 +245,11 @@ def encurtar_citacoes(resposta: dict, texto: str) -> dict:
     def curto(item: dict) -> str | None:
         trecho = item["trecho_fonte"]
         palavras = (trecho or "").split()
-        for n in range(PALAVRAS, len(palavras)):
-            for i in range(len(palavras) - n + 1):
-                pedaco = " ".join(palavras[i:i + n])
-                if veredito(item, pedaco) == veredito(item, trecho):
-                    return pedaco
-        return trecho
+        if len(palavras) <= PALAVRAS:
+            return trecho
+        pedacos = (" ".join(palavras[i:i + PALAVRAS])
+                   for i in range(len(palavras) - PALAVRAS + 1))
+        return next((p for p in pedacos if veredito(item, p) == veredito(item, trecho)), OMITIDA)
 
     return {lista: [i | {"trecho_fonte": curto(i)} for i in itens]
             for lista, itens in resposta.items()}

@@ -684,8 +684,9 @@ resolve o item 4 de D36.
    continua só no log.
 7. **As respostas gravadas dos contratos públicos têm as citações cortadas** em até 8 palavras,
    porque o texto é de terceiros. O corte mantém o veredito do código sobre cada citação, e a
-   conta saiu igual. A citação inteira se perde. Para não misturar as pastas, casos públicos e
-   fictícios são medidos em separado.
+   conta saiu igual. Se nenhum pedaço de 8 palavras mantiver o veredito, a citação é omitida e
+   o item fica como não ancorado. A citação inteira se perde. Para não misturar as pastas, casos
+   públicos e fictícios são medidos em separado.
 
 ## 10. Modelo de dados da fatia
 

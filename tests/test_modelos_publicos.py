@@ -53,7 +53,8 @@ def test_respostas_gravadas_so_trazem_citacao_curta_de_texto_de_terceiro():
         for r in medicao.gravadas(arquivo):
             assert r["tentativas"] in (1, 2)
             for item in [i for lista in r["resposta"].values() for i in lista]:
-                assert len((item["trecho_fonte"] or "").split()) <= 12, (r["caso"], item)
+                palavras = (item["trecho_fonte"] or "").split()
+                assert len(palavras) <= medicao.PALAVRAS, (r["caso"], item)
 
 
 def servidor(conteudo: bytes) -> httpx.Client:
