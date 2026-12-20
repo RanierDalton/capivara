@@ -52,7 +52,7 @@ def test_arquivo_sumido_do_storage_responde_503(deps, cliente):
 @pytest.mark.integracao
 def test_lista_traz_os_mais_novos_primeiro_com_o_score_atual(cliente):
     assert cliente.get("/contratos").json() == []
-    a, b = (enviar(cliente).json()["id"] for _ in range(2))
+    a, b = (enviar(cliente, ndas.outro_envio()).json()["id"] for _ in range(2))
     com_erro = enviar(cliente, ndas.pdf_escaneado_sem_texto()).json()["id"]
     detalhe = cliente.get(f"/contratos/{a}").json()
     revisao = {"itens": [

@@ -59,5 +59,14 @@ def parte_ref(documento: str, pepper: bytes) -> str:
     return _hmac("parte", normalizado, pepper)
 
 
+def marca_do_arquivo(conteudo: bytes, pepper: bytes) -> str:
+    """Reconhece o mesmo arquivo enviado de novo (D42).
+
+    Com chave, e não um SHA-256 puro: quem tivesse o banco e uma cópia de um contrato
+    conhecido poderia confirmar que ele foi analisado aqui.
+    """
+    return _hmac("arquivo", hashlib.sha256(conteudo).hexdigest(), pepper)
+
+
 def mascarar_cpf_em_texto(texto: str) -> str:
     return _CPF_EM_TEXTO.sub(r"***.***.\1-\2", texto)

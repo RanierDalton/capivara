@@ -24,6 +24,7 @@ AVISO = (
 class ContratoRecebido(BaseModel):
     id: UUID
     status: str
+    ja_existia: bool = False  # o mesmo PDF já tinha análise, e ela foi devolvida (D42)
 
 
 class ContratoResumo(BaseModel):

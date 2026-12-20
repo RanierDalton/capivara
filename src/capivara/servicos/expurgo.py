@@ -28,6 +28,7 @@ def expurgar(contrato_id: UUID, deps: Deps) -> None:
             raise ContratoInexistente
         chave = contrato.arquivo_url
         contrato.dek_embrulhada = None
+        contrato.marca_arquivo = None  # com o pepper, ainda reconheceria o arquivo
         contrato.status = "expurgado"
         # O que está em claro não depende da chave e precisa ser limpo à parte. O pseudônimo
         # também sai: com o pepper, ele volta a apontar para a pessoa.

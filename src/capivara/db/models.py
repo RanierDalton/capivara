@@ -64,6 +64,12 @@ class Usuario(Base):
 
 class Contrato(Base):
     __tablename__ = "contratos"
+    __table_args__ = (
+        # Um arquivo só tem uma análise valendo. A que terminou em erro sai do índice e pode
+        # ser refeita; a expurgada perde a marca.
+        sa.Index("uq_contratos_marca_arquivo", "organizacao_id", "marca_arquivo", unique=True,
+                 postgresql_where=sa.text("marca_arquivo IS NOT NULL AND status <> 'erro'")),
+    )
 
     id: Mapped[ChavePrimaria]
     organizacao_id: Mapped[UUID] = fk("organizacoes")
@@ -76,6 +82,7 @@ class Contrato(Base):
     dek_embrulhada: Mapped[Cifrado | None]  # nula depois do expurgo
     texto_gabarito: Mapped[Cifrado | None]
     payload_llm: Mapped[Cifrado | None]
+    marca_arquivo: Mapped[str | None]  # HMAC do PDF; nula depois do expurgo (D42)
 
 
 class Parte(Base):

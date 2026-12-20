@@ -13,6 +13,7 @@ from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
 import sqlalchemy as sa
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, sessionmaker
 
 from capivara.adapters.blob import BlobStore, S3BlobStore
@@ -24,7 +25,7 @@ from capivara.crypto.envelope import (
 )
 from capivara.crypto.keys import EnvKeyProvider, KeyProvider
 from capivara.crypto.pii import (
-    carregar_pepper, hash_cpf, mascarar_cpf, mascarar_cpf_em_texto, parte_ref,
+    carregar_pepper, hash_cpf, marca_do_arquivo, mascarar_cpf, mascarar_cpf_em_texto, parte_ref,
 )
 from capivara.db.base import get_engine
 from capivara.db.models import (
@@ -88,8 +89,33 @@ def montar_deps(settings: Settings) -> Deps:
     )
 
 
+class JaRecebido(Exception):
+    """O mesmo arquivo já tem uma análise, em andamento ou pronta. Nada foi gravado (D42)."""
+
+    def __init__(self, contrato_id: UUID, status: str) -> None:
+        super().__init__("este arquivo já foi enviado")
+        self.contrato_id, self.status = contrato_id, status
+
+
+def _ja_recebido(s: Session, marca: str) -> JaRecebido | None:
+    linha = s.execute(
+        sa.select(Contrato.id, Contrato.status).where(
+            Contrato.organizacao_id == ORGANIZACAO_PADRAO, Contrato.marca_arquivo == marca,
+            Contrato.status != "erro")
+    ).one_or_none()
+    return linha and JaRecebido(*linha)
+
+
 def receber(pdf: bytes, tipo: str, deps: Deps) -> UUID:
-    """Cifra e guarda um PDF já validado. Devolve o id do contrato em `recebido`."""
+    """Cifra e guarda um PDF já validado. Devolve o id do contrato em `recebido`.
+
+    Levanta `JaRecebido` se o mesmo arquivo já tiver análise: pagar o modelo de novo daria,
+    no máximo, outra opinião sobre o mesmo texto.
+    """
+    marca = marca_do_arquivo(pdf, deps.pepper)
+    with deps.abrir_sessao() as s:
+        if repetido := _ja_recebido(s, marca):
+            raise repetido
     contrato_id, chave, dek = uuid4(), f"contratos/{uuid4().hex}", gerar_dek()
     # Blob antes do banco: se o processo cair no meio, sobra um arquivo que ninguém decifra,
     # porque a DEK não foi gravada. Na ordem inversa, sobraria um contrato sem arquivo.
@@ -98,8 +124,15 @@ def receber(pdf: bytes, tipo: str, deps: Deps) -> UUID:
         with deps.abrir_sessao() as s, s.begin():
             s.add(Contrato(
                 id=contrato_id, organizacao_id=ORGANIZACAO_PADRAO, tipo=tipo, arquivo_url=chave,
-                dek_embrulhada=embrulhar(dek, deps.chaves),
+                dek_embrulhada=embrulhar(dek, deps.chaves), marca_arquivo=marca,
             ))
+    except IntegrityError:
+        deps.blob.delete(chave)
+        # Dois envios ao mesmo tempo: o outro gravou primeiro, e o índice barrou este.
+        with deps.abrir_sessao() as s:
+            if repetido := _ja_recebido(s, marca):
+                raise repetido from None
+        raise
     except Exception:
         deps.blob.delete(chave)
         raise
