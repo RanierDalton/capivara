@@ -765,6 +765,22 @@ resolve o item 4 de D36.
     conferência com a chave, de graça, e deve rodar antes do primeiro uso.
 12. **A regra mudou de versão:** `fase0.2`. Scores antigos continuam com `fase0.1`.
 
+**D41 — Fontes pesquisadas e não integradas (2026-12-20).** Decisão do usuário: documentar, sem
+código de conexão.
+
+1. **Serasa, Boa Vista e SPC ficam fora.** Não publicam a API para quem não é cliente, e a Lei
+   12.414 restringe o uso do score a risco de crédito ou financeiro (art. 7º) e a quem tem
+   relação comercial com o consultado (art. 15). Um NDA, em geral, não preenche nenhum dos dois.
+2. **Serpro, para CPF, fica fora por custo e contratação:** só empresa ou órgão público, com
+   e-CNPJ, pagando por consulta. CPF continua só com o dígito verificador (D3).
+3. **Nenhum adaptador sem acesso.** Escrito agora, ele passaria nos testes simulados e pareceria
+   uma integração que existe. O padrão de porta e adaptador já permite ligar uma fonte nova quando
+   houver acesso, sem preparação.
+4. **A PGFN é a próxima candidata, se houver uma:** dívida ativa da União, dados abertos e grátis.
+   O custo é manter arquivos trimestrais com dados de pessoas que não são partes.
+5. **O README tem a tabela, com os links oficiais e os preços vistos na pesquisa.** Preço e regra de
+   contratação mudam; os valores valem para dezembro de 2026.
+
 ## 10. Modelo de dados da fatia
 
 Onze tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

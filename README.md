@@ -185,6 +185,24 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 - Só NDA, e nenhum alerta é enviado: eles ficam gravados.
 - Na revisão, só o documento da parte pode ser corrigido; nome e papel, não.
 
+## Fontes que o Capivara não consulta, e por quê
+
+Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informação útil. Em cada uma, o obstáculo é legal, contratual ou de custo, e não técnico. Nenhuma tem código no projeto: sem acesso, um adaptador seria um palpite que só passaria em teste simulado.
+
+| Fonte | O que traz | O que exige | Custo |
+|---|---|---|---|
+| [Serasa Experian](https://www.serasaexperian.com.br/solucoes/consulta-de-cnpj-serasa-experian) | Score, dívidas e protestos | Contrato comercial; o [formato da integração](https://www.serasaexperian.com.br/portal-integracao/) vem do representante | De R$ 15,99 a R$ 59,99 por consulta, no site |
+| [Boa Vista (Equifax)](https://developer.equifax.com/node/127747) | Score e pendências | Cadastro; a documentação da API exige login | Não publicado; um revendedor cobra R$ 14,03 por CNPJ |
+| SPC Brasil | Score e pendências | Não há documentação pública da API | Não publicado |
+| [Serpro, Consulta CPF](https://www.gov.br/pt-br/servicos/obter-solucao-de-consulta-de-dados-de-cadastro-de-pessoa-fisica-cpf) | Situação do CPF na Receita | Só empresa ou órgão público, com certificado e-CNPJ | Cerca de R$ 0,66 por consulta na primeira faixa (tabela de 06/2024) |
+| [PGFN, dívida ativa](https://www.gov.br/pgfn/pt-br/assuntos/divida-ativa-da-uniao/transparencia-fiscal-1/dados-abertos) | Débitos inscritos na dívida ativa da União | Nada: são dados abertos, em arquivos | Grátis, atualizado a cada trimestre |
+
+**Score de crédito tem limite na lei, não só no contrato.** A [Lei 12.414](https://www.planalto.gov.br/ccivil_03/_Ato2011-2014/2011/lei/L12414.htm) permite usar esses dados só para analisar risco de crédito ou de transação com risco financeiro (art. 7º), e só por quem tem ou pretende ter relação comercial ou de crédito com o consultado (art. 15). Um NDA, em geral, não envolve risco financeiro. Essa é a minha leitura da lei, não um parecer jurídico.
+
+**Duas outras ficam de fora por outros motivos.** A situação cadastral no site da Receita exige captcha, e usar robô ali viola os termos do site. Antecedente criminal só sai a pedido da própria pessoa, com a conta gov.br dela.
+
+**Se uma delas entrar,** a PGFN é a candidata mais realista: grátis e sem contrato. O custo é baixar e manter os arquivos atualizados, com dados de muita gente que não é parte de contrato nenhum.
+
 ## Dívidas conhecidas
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
