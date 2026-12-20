@@ -88,9 +88,9 @@ class GeminiProvider:
             partes = (candidato.content and candidato.content.parts) or []
             texto = "".join(p.text for p in partes if p.text and not p.thought)
             motivo = candidato.finish_reason.value if candidato.finish_reason else "não informado"
-            # Fora STOP e MAX_TOKENS, os motivos são bloqueios: SAFETY, SPII (dado pessoal
-            # sensível), RECITATION (cópia de texto protegido), PROHIBITED_CONTENT...
-            fim = {"STOP": "completo", "MAX_TOKENS": "cortado"}.get(motivo, "recusado")
+            # Os outros motivos são bloqueios: SAFETY, SPII (dado pessoal sensível)...
+            fim = {"STOP": "completo", "MAX_TOKENS": "cortado", "RECITATION": "copia"}.get(
+                motivo, "recusado")
         else:
             bloqueio = resposta.prompt_feedback and resposta.prompt_feedback.block_reason
             motivo = bloqueio.value if bloqueio else "não informado"

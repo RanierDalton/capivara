@@ -14,6 +14,7 @@ from capivara.adapters.extrator import ExtratorLlm, criar_provedor
 from capivara.adapters.llm_anthropic import AnthropicProvider
 from capivara.adapters.llm_gemini import GeminiProvider
 from capivara.llm.esquema import ClausulaAvaliada, ExtracaoNDA
+from capivara.llm.prompt import CITACOES_CURTAS, INSTRUCAO
 from capivara.llm.provedor import (
     ExtracaoRecusada, PdfGrandeDemais, ProvedorIndisponivel, RespostaInvalida,
 )
@@ -254,6 +255,36 @@ def test_gemini_monta_a_chamada_certa():
 def test_gemini_custo_inclui_o_raciocinio():
     r = ExtratorLlm(ApiGemini().provedor()).extrair(ndas.nda_completo())
     assert r.custo_usd == Decimal("0.033")  # 12k a US$ 1,50/M + 2k a US$ 7,50/M
+
+
+def _instrucoes(api):
+    return [json.loads(p.content)["contents"][0]["parts"][1]["text"] for p in api.pedidos]
+
+
+def test_bloqueio_por_copia_tenta_de_novo_com_citacoes_curtas():
+    api = ApiGemini()
+    api.bloquear_por_copia(1)
+    r = ExtratorLlm(api.provedor()).extrair(ndas.nda_completo())
+    assert _instrucoes(api) == [INSTRUCAO, INSTRUCAO + CITACOES_CURTAS]
+    assert r.tentativas == 2 and r.extracao.partes[0].documento == "99888777000100"
+    # A recusa também custa: 4k + 12k de entrada.
+    assert (r.tokens_entrada, r.tokens_saida) == (16_000, 2_000)
+    assert r.custo_usd == Decimal("0.006") + Decimal("0.033")
+
+
+def test_bloqueio_por_copia_repetido_para_na_segunda_e_explica():
+    api = ApiGemini()
+    api.bloquear_por_copia(3)
+    with pytest.raises(ExtracaoRecusada, match="parecida demais com texto já publicado"):
+        ExtratorLlm(api.provedor()).extrair(ndas.nda_completo())
+    assert len(api.pedidos) == 2
+
+
+def test_outras_recusas_nao_sao_repetidas(api, extrator):
+    api.recusar('{"partes": [')
+    with pytest.raises(ExtracaoRecusada):
+        extrator.extrair(ndas.nda_completo())
+    assert len(api.pedidos) == 1
 
 
 def test_gemini_chave_invalida_vem_como_400():

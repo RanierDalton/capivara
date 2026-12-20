@@ -108,6 +108,15 @@ def test_relatorio_soma_todos_os_itens():
     assert "0 de 114  errado, e ninguém" in relatorio(respostas)
 
 
+def test_clausula_dada_como_ambigua_por_engano_iria_para_revisao():  # D33.1
+    caso = medicao.CASOS["longo"]
+    resposta = medicao.resposta_perfeita(caso)
+    devolucao = next(c for c in resposta.clausulas if c.clausula_tipo == "devolucao")
+    devolucao.presente = "ambigua"
+    itens = medicao.avaliar(caso, resposta, extrair_texto(caso.gerar()))
+    assert {i.resultado for i in itens if i.nome == "cláusula devolucao"} == {"erro_so_revisao"}
+
+
 class ExtratorCaro:
     def __init__(self, *_):
         self.chamadas = 0
@@ -118,7 +127,8 @@ class ExtratorCaro:
         self.chamadas += 1
         if self.chamadas == 2:
             raise RuntimeError("fora do ar")
-        return SimpleNamespace(modelo="m", custo_usd=Decimal("1.00"), payload_bruto="{}")
+        return SimpleNamespace(modelo="m", custo_usd=Decimal("1.00"), payload_bruto="{}",
+                               tentativas=1)
 
 
 def test_medicao_para_no_teto_e_guarda_o_que_pagou(monkeypatch):

@@ -18,16 +18,18 @@ from tests.fixtures import extracoes
 
 
 class ApiSimulada:
-    """Guarda os pedidos e devolve sempre a resposta configurada."""
+    """Guarda os pedidos e devolve as respostas de `antes`, uma vez cada, e depois a configurada."""
 
     def __init__(self) -> None:
         self.pedidos: list[httpx2.Request] = []
+        self.antes: list[dict] = []
         self.status = 200
         self.responder(json.dumps(extracoes.nda_completo()))
 
     def __call__(self, pedido: httpx2.Request) -> httpx2.Response:
         self.pedidos.append(pedido)
-        return httpx2.Response(self.status, json=self.resposta)
+        resposta = self.antes.pop(0) if self.antes else self.resposta
+        return httpx2.Response(self.status, json=resposta)
 
     @property
     def corpo(self) -> dict:
@@ -96,6 +98,13 @@ class ApiGemini(ApiSimulada):
             return "PROHIBITED_CONTENT"
         self.responder(texto, "SPII")
         return "SPII"
+
+    def bloquear_por_copia(self, vezes: int):
+        # Como veio de verdade: sem conteúdo, e só a entrada contada.
+        self.antes = [{
+            "candidates": [{"finishReason": "RECITATION"}], "modelVersion": "gemini-helium",
+            "usageMetadata": {"promptTokenCount": 4_000},
+        }] * vezes
 
     def cortar(self):
         self.responder('{"partes": [', "MAX_TOKENS")

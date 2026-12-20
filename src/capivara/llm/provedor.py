@@ -50,7 +50,8 @@ class RespostaLlm:
     tokens_entrada: int
     tokens_saida: int
     custo_usd: Decimal  # a preço de tabela, mesmo em camada gratuita
-    fim: Literal["completo", "recusado", "cortado"]
+    # "copia": bloqueada por repetir texto que o provedor reconhece como publicado.
+    fim: Literal["completo", "recusado", "copia", "cortado"]
     motivo_fim: str
 
 

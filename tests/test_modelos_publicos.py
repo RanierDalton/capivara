@@ -36,12 +36,16 @@ def test_contrato_gerado_nao_cita_instituicao_nem_pessoa_do_original(nome):
     assert mp.gerar(nome) == mp.gerar(nome)
 
 
-def test_respostas_reais_gravadas_nao_tem_erro():
+def test_respostas_reais_gravadas_so_erram_onde_uma_pessoa_confere():
     respostas = [r for f in medicao.PASTA_PUBLICOS.glob("*.json") for r in medicao.gravadas(f)]
     assert len(respostas) >= 4
     for r in respostas:
         com_modelo(r["caso"])
-    assert "erro_" not in medicao.relatorio(respostas).split("\n\n")[1]
+    detalhes = medicao.relatorio(respostas).split("\n\n")[1]
+    assert [d.strip() for d in detalhes.splitlines() if "erro_" in d] == [
+        "publico_unicamp: cláusula vigencia: erro_so_revisao (ambigua, esperado presente)",
+        "publico_unicamp: cláusula cessao: erro_so_revisao (ambigua, esperado presente)",
+    ]
 
 
 def servidor(conteudo: bytes) -> httpx.Client:

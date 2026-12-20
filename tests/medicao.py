@@ -151,7 +151,8 @@ def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:
         certo = documento in caso.partes and achados.count(documento) == 1
         itens.append(Item(f"parte {documento or '?'}", _classificar(certo, motivo),
                           (motivo or "") if certo else "não é parte, ou veio repetida"))
-    itens += [Item(f"parte {d or '?'}", "erro_silencioso", "faltou") for d in sorted(caso.partes - set(achados))]
+    itens += [Item(f"parte {d or '?'}", "erro_silencioso", "faltou")
+              for d in sorted(caso.partes - set(achados))]
 
     for c in extracao.campos:
         motivo = pendencia(CampoExtraido(
@@ -166,6 +167,7 @@ def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:
 
     for c in extracao.clausulas:
         motivo = pendencia(AnaliseClausula(
+            presente=c.presente,
             ancoragem=ancoragem(c.presente != "ausente", c.trecho_fonte),
             revisado_por_humano=False))
         esperado = ("ambigua" if c.clausula_tipo in caso.ambiguas
@@ -228,7 +230,7 @@ def gravadas(arquivo: Path) -> list[dict]:
 
 
 def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
-    """Uma chamada paga por nome. Para ao passar do teto, sem perder o que já foi pago."""
+    """Uma chamada paga por nome, ou duas se a resposta for bloqueada por cópia. Para ao passar do teto, sem perder o que já foi pago."""
     extrator = ExtratorLlm(criar_provedor(Settings()))
     respostas: list[dict] = []
     falhas: list[str] = []
@@ -236,6 +238,7 @@ def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
     def chamar(nome: str) -> dict:
         r = extrator.extrair(TODOS[nome].gerar())
         return {"caso": nome, "modelo": r.modelo, "custo_usd": str(r.custo_usd),
+                "tentativas": r.tentativas,
                 "resposta": json.loads(r.payload_bruto)}
 
     with ThreadPoolExecutor(SIMULTANEAS) as fila:

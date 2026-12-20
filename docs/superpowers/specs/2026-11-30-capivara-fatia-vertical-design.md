@@ -662,6 +662,26 @@ uma por contrato. Quatro responderam, por US$ 0,20 a preço de tabela.
 5. **O que isto não prova:** uma resposta por contrato não mede variação, e quatro contratos são
    poucos. Continuam sem medição os itens de D35.7.
 
+**D37 — Segunda tentativa quando a resposta é bloqueada por cópia (2026-12-20).** Muda D20 e
+resolve o item 4 de D36, menos o custo.
+
+1. **Só no bloqueio por cópia, e uma vez só**, o extrator repete o pedido com uma instrução a mais:
+   citações de 4 a 8 palavras. As outras recusas seguem sem repetição. O primeiro pedido não
+   mudou, então as medições anteriores continuam valendo.
+2. **Funcionou no contrato da Unicamp:** a primeira tentativa foi bloqueada, pela quinta vez em
+   cinco, e a segunda respondeu. Custou US$ 0,053, somadas as duas. Isso apoia a hipótese da
+   citação literal, mas é um contrato e uma resposta.
+3. **Resultado: 17 de 19 itens certos.** Nos outros dois, vigência e cessão, o modelo respondeu
+   "ambígua" e o gabarito dizia "presente". O motivo dele tem base no texto: a cláusula 7.1 só dá
+   prazo ao sigilo, e a 8.2 proíbe a cessão que a 8.3 admite com aprovação. O gabarito não mudou,
+   porque a resposta já tinha sido vista. Os dois contam como erro.
+4. **A medição tinha um defeito:** não aplicava a regra de D33.1, e dizia que ninguém olharia uma
+   cláusula ambígua. No sistema, ela vai para revisão. Corrigido, e as contas antigas não mudaram.
+5. **O que se perde:** citação curta mostra menos contexto a quem revisa. A da vigência ancorou sem
+   trazer o prazo. Se a segunda tentativa também for bloqueada, a análise termina em erro, agora
+   com uma mensagem que explica o motivo.
+6. **Continua em aberto:** o custo de um pedido bloqueado duas vezes só aparece no log.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
