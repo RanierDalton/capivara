@@ -128,6 +128,18 @@ uv run python -m tests.medicao --chamadas 6
 
 As respostas ficam em `tests/fixtures/medicoes/`. Com `--recalcular` e o arquivo, a conta é refeita de graça.
 
+**Há também cinco NDAs com texto de outras pessoas:** modelos públicos da UFG, PGE-SP, Unicamp, USP e Município de Joinville, preenchidos com dados fictícios. O texto é de terceiros e não fica no repositório. Este comando baixa os arquivos de graça; sem eles, os testes que os leem são pulados:
+
+```powershell
+uv run python -m tests.fixtures.modelos_publicos
+```
+
+A medição com eles é paga, como a outra, e **ainda não foi feita**:
+
+```powershell
+uv run python -m tests.medicao --chamadas 5 --casos publico_ufg publico_pge_sp publico_unicamp publico_usp publico_joinville
+```
+
 ### O que as respostas reais mostraram
 
 Em 2026-12-19, o `gemini-helium` acertou tudo em 12 chamadas: seis NDAs, duas vezes cada.
@@ -158,6 +170,7 @@ O modelo apontou as contradições entre o quadro e o corpo e não caiu nos núm
 
 ## Dívidas conhecidas
 
+- **Sigilo por tempo indeterminado aparece como "Não consta no contrato".** A extração só aceita prazo em meses.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela não tem teste automático de navegador.** Rotas e cabeçalhos têm; cliques e formulários foram testados à mão.

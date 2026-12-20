@@ -623,6 +623,27 @@ curtos e limpos, e por isso não mostrava onde o sistema erra.
 9. **Verificação:** rotas, cabeçalhos e a ausência de `innerHTML` têm teste automático. O
    comportamento da tela foi testado à mão no navegador, e nada na CI o repete.
 
+**D35 — Medição em textos de outras pessoas (2026-12-20).** Responde ao item 8 de D32: até aqui,
+prompt, contrato e gabarito tinham o mesmo autor.
+
+1. **Cinco modelos públicos, de cinco autores:** UFG, PGE-SP, Unicamp, USP e Município de
+   Joinville. Um sexto, da Secretaria de Agricultura de SP, repete o da PGE-SP e ficou de fora.
+2. **O texto deles não entra no repositório.** Só o da PGE-SP traz licença, que pede crédito e uso
+   não comercial. Nos outros não encontramos nenhuma. Aqui ficam o endereço, a impressão digital
+   do texto, o que preenchemos e citações curtas no gabarito.
+3. **Instituições, pessoas, CNPJs e a patente citada foram trocados** por nomes fictícios. Sobra a
+   redação do autor, que é o que interessa medir. A diagramação é nossa, e não a original.
+4. **O gabarito foi escrito antes de qualquer resposta do modelo.** Estes textos são vagos, e onde
+   cabem duas leituras as duas valem, com o motivo no código. Isso torna o teste mais brando
+   nesses itens: um acerto ali prova pouco.
+5. **Custo da escolha:** sem os arquivos, os testes que leem esses contratos são pulados, e a CI
+   está nesse caso. Se a instituição mudar o texto, o download é recusado até reler o gabarito.
+6. **O que estes textos já mostraram, sem chamar o modelo:** sigilo "por tempo indeterminado"
+   aparece em dois dos cinco, e o formato da extração só aceita meses. O valor sai nulo, e a tela
+   mostra "Não consta no contrato", o que é falso. Fica como pendência.
+7. **O que continua descoberto:** nenhum dos cinco tem multa em dinheiro, e todos vêm do setor
+   público. NDA entre empresas, com multa e negociação, segue sem medição.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

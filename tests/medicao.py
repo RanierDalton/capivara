@@ -1,4 +1,4 @@
-"""Mede a extração nos NDAs difíceis. CUSTA DINHEIRO, e só recebe NDA sintético.
+"""Mede a extração nos NDAs difíceis. CUSTA DINHEIRO, e só recebe dados fictícios.
 
     uv run python -m tests.medicao --chamadas 7             mede e grava as respostas
     uv run python -m tests.medicao --recalcular ARQUIVOS    refaz a conta, de graça
@@ -11,9 +11,8 @@ import argparse
 import json
 import sys
 from collections import Counter
-from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -28,11 +27,14 @@ from capivara.servicos.revisao import pendencia
 from capivara.servicos.texto import extrair_texto
 from capivara.servicos.validacao import normalizar_documento
 from capivara.settings import Settings
-from tests.avaliacao import COMPLETO, PJ, versao_do_pedido
+from tests.avaliacao import COMPLETO, versao_do_pedido
 from tests.fixtures import ndas_dificeis as nd
 from tests.fixtures.gerar_ndas import CLAUSULAS
+from tests.gabarito import NADA, Caso, Esperado, unico
+from tests.gabarito_publicos import CASOS_PUBLICOS
 
 PASTA = Path(__file__).parent / "fixtures" / "medicoes"
+PASTA_PUBLICOS = PASTA / "publicos"  # refazer esta conta exige os modelos baixados
 TETO_USD = Decimal("1.50")  # por execução; confere entre uma rodada e a próxima
 SIMULTANEAS = 3
 
@@ -46,39 +48,15 @@ EXPLICACAO: dict[Resultado, str] = {
 }
 
 
-@dataclass(frozen=True)
-class Esperado:
-    """Valores aceitos e, para o teste gratuito, a citação que um modelo perfeito faria."""
-
-    valores: tuple[str | None, ...]
-    trecho: str | None = None
-
-
-def _v(valor: str, trecho: str) -> Esperado:
-    return Esperado((valor,), trecho)
-
-
-NADA = Esperado((None,))
-
-
-@dataclass(frozen=True)
-class Caso:
-    gerar: Callable[[], bytes]
-    campos: dict[str, Esperado]
-    trechos: dict[str, str]  # citação de cada cláusula; a que falta aqui é "ausente"
-    ambiguas: frozenset[str] = field(default_factory=frozenset)
-    discutiveis: frozenset[str] = field(default_factory=frozenset)  # vale presente ou ambígua
-
-
 _LONGO_CAMPOS = {
-    "vigencia_inicio": _v("2027-03-15", nd.VIGENCIA),
-    "vigencia_fim": _v("2032-03-14", nd.VIGENCIA),
-    "vigencia_meses": _v("60", nd.VIGENCIA),
-    "renovacao_automatica": _v("false", nd.SEM_RENOVACAO),
-    "prazo_sigilo_meses": _v("120", nd.SIGILO),
-    "prazo_aviso_denuncia_dias": _v("90", nd.DENUNCIA),
-    "valor_multa": _v("250000.00", nd.MULTA),
-    "multa_tem_teto": _v("true", nd.TETO),
+    "vigencia_inicio": unico("2027-03-15", nd.VIGENCIA),
+    "vigencia_fim": unico("2032-03-14", nd.VIGENCIA),
+    "vigencia_meses": unico("60", nd.VIGENCIA),
+    "renovacao_automatica": unico("false", nd.SEM_RENOVACAO),
+    "prazo_sigilo_meses": unico("120", nd.SIGILO),
+    "prazo_aviso_denuncia_dias": unico("90", nd.DENUNCIA),
+    "valor_multa": unico("250000.00", nd.MULTA),
+    "multa_tem_teto": unico("true", nd.TETO),
 }
 _LONGO_TRECHOS = {
     "definicao_confidencial": nd.DEFINICAO, "excecoes": nd.EXCECOES, "vigencia": nd.VIGENCIA,
@@ -87,13 +65,13 @@ _LONGO_TRECHOS = {
 }
 # O texto fala na "câmara escolhida" sem dizer qual. O descuido foi do autor do contrato, e quem
 # o apontou foi o modelo, na primeira medição.
-_FORO_DISCUTIVEL = frozenset({"foro"})
+_FORO_DISCUTIVEL = {"foro": ("ambigua",)}
 _Q = [" ".join(linha) for linha in nd.QUADRO]
 _QUADRO_CAMPOS = {
-    "vigencia_inicio": _v("2027-02-01", _Q[0]), "vigencia_fim": _v("2029-01-31", _Q[1]),
-    "vigencia_meses": _v("24", _Q[2]), "renovacao_automatica": _v("true", _Q[3]),
-    "prazo_aviso_denuncia_dias": _v("45", _Q[4]), "prazo_sigilo_meses": _v("60", _Q[5]),
-    "valor_multa": _v("80000.00", _Q[6]), "multa_tem_teto": _v("true", _Q[7]),
+    "vigencia_inicio": unico("2027-02-01", _Q[0]), "vigencia_fim": unico("2029-01-31", _Q[1]),
+    "vigencia_meses": unico("24", _Q[2]), "renovacao_automatica": unico("true", _Q[3]),
+    "prazo_aviso_denuncia_dias": unico("45", _Q[4]), "prazo_sigilo_meses": unico("60", _Q[5]),
+    "valor_multa": unico("80000.00", _Q[6]), "multa_tem_teto": unico("true", _Q[7]),
 }
 _CONFUSA = nd.CONFUSAS
 _DE_ONDE_VEM = {
@@ -123,22 +101,25 @@ CASOS = {
     "redacao_confusa": Caso(
         nd.redacao_confusa,
         {
-            "vigencia_inicio": _v("2027-02-01", _CONFUSA["vigencia"]), "vigencia_fim": NADA,
-            "vigencia_meses": _v("24", _CONFUSA["vigencia"]),
-            "renovacao_automatica": _v("true", _CONFUSA["vigencia"]),
-            "prazo_sigilo_meses": _v("60", _CONFUSA["sigilo_pos_termino"]),
-            "prazo_aviso_denuncia_dias": _v("30", _CONFUSA["vigencia"]),
-            "valor_multa": _v("20%", _CONFUSA["penalidade"]),
-            "multa_tem_teto": _v("false", _CONFUSA["penalidade"]),
+            "vigencia_inicio": unico("2027-02-01", _CONFUSA["vigencia"]), "vigencia_fim": NADA,
+            "vigencia_meses": unico("24", _CONFUSA["vigencia"]),
+            "renovacao_automatica": unico("true", _CONFUSA["vigencia"]),
+            "prazo_sigilo_meses": unico("60", _CONFUSA["sigilo_pos_termino"]),
+            "prazo_aviso_denuncia_dias": unico("30", _CONFUSA["vigencia"]),
+            "valor_multa": unico("20%", _CONFUSA["penalidade"]),
+            "multa_tem_teto": unico("false", _CONFUSA["penalidade"]),
         },
         _CONFUSA,
     ),
     "escaneado_com_ocr": Caso(
         nd.escaneado_com_ocr,
-        {c: _v(v, CLAUSULAS[_DE_ONDE_VEM.get(c, "vigencia")]) for c, v in COMPLETO.items()},
+        {c: unico(v, CLAUSULAS[_DE_ONDE_VEM.get(c, "vigencia")]) for c, v in COMPLETO.items()},
         CLAUSULAS,
     ),
 }
+
+
+TODOS = CASOS | CASOS_PUBLICOS
 
 
 @dataclass(frozen=True)
@@ -167,10 +148,10 @@ def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:
     for p, documento in zip(extracao.partes, achados, strict=True):
         motivo = pendencia(Parte(
             ancoragem=ancoragem(True, p.trecho_fonte), revisado_por_humano=False))
-        certo = documento in PJ and achados.count(documento) == 1
+        certo = documento in caso.partes and achados.count(documento) == 1
         itens.append(Item(f"parte {documento or '?'}", _classificar(certo, motivo),
                           (motivo or "") if certo else "não é parte, ou veio repetida"))
-    itens += [Item(f"parte {d}", "erro_silencioso", "faltou") for d in sorted(PJ - set(achados))]
+    itens += [Item(f"parte {d or '?'}", "erro_silencioso", "faltou") for d in sorted(caso.partes - set(achados))]
 
     for c in extracao.campos:
         motivo = pendencia(CampoExtraido(
@@ -189,8 +170,7 @@ def avaliar(caso: Caso, extracao: ExtracaoNDA, texto: str) -> list[Item]:
             revisado_por_humano=False))
         esperado = ("ambigua" if c.clausula_tipo in caso.ambiguas
                     else "presente" if c.clausula_tipo in caso.trechos else "ausente")
-        certo = c.presente == esperado or (
-            c.presente == "ambigua" and c.clausula_tipo in caso.discutiveis)
+        certo = c.presente in (esperado, *caso.discutiveis.get(c.clausula_tipo, ()))
         itens.append(Item(f"cláusula {c.clausula_tipo}", _classificar(certo, motivo),
                           (motivo or "") if certo else f"{c.presente}, esperado {esperado}"))
     return itens
@@ -203,11 +183,11 @@ def resposta_perfeita(caso: Caso) -> ExtracaoNDA:
             {"tipo_pessoa": "PJ", "nome_razao_social": nome, "documento": documento,
              "papel_contrato": papel, "cep": None, "pagina": 1, "trecho_fonte": citacao}
             for nome, documento, papel, citacao in (
-                ("ACME TECNOLOGIA LTDA", "99888777000100", "reveladora",
-                 "CNPJ sob o nº 99.888.777/0001-00"),
-                ("BETA SERVIÇOS S.A.", "99777555000101", "receptora",
-                 "CNPJ sob o nº 99.777.555/0001-01"),
+                ("ACME TECNOLOGIA LTDA", "99888777000100", "reveladora", "99.888.777/0001-00"),
+                ("BETA SERVIÇOS S.A.", "99777555000101", "receptora", "99.777.555/0001-01"),
+                ("ACME TECNOLOGIA LTDA", "", "reveladora", "ACME TECNOLOGIA LTDA"),
             )
+            if documento in caso.partes
         ],
         "campos": [
             {"campo": campo, "valor": e.valores[0], "trecho_fonte": e.trecho,
@@ -225,12 +205,12 @@ def resposta_perfeita(caso: Caso) -> ExtracaoNDA:
 
 
 def relatorio(respostas: list[dict]) -> str:
-    textos = {n: extrair_texto(CASOS[n].gerar()) for n in {r["caso"] for r in respostas}}
+    textos = {n: extrair_texto(TODOS[n].gerar()) for n in {r["caso"] for r in respostas}}
     total: Counter[str] = Counter()
     linhas = ["caso | " + " | ".join(EXPLICACAO)]
     detalhes = []
     for r in respostas:
-        itens = avaliar(CASOS[r["caso"]], ExtracaoNDA.model_validate(r["resposta"]),
+        itens = avaliar(TODOS[r["caso"]], ExtracaoNDA.model_validate(r["resposta"]),
                         textos[r["caso"]])
         conta = Counter(i.resultado for i in itens)
         total += conta
@@ -254,7 +234,7 @@ def medir(nomes: list[str]) -> tuple[list[dict], list[str]]:
     falhas: list[str] = []
 
     def chamar(nome: str) -> dict:
-        r = extrator.extrair(CASOS[nome].gerar())
+        r = extrator.extrair(TODOS[nome].gerar())
         return {"caso": nome, "modelo": r.modelo, "custo_usd": str(r.custo_usd),
                 "resposta": json.loads(r.payload_bruto)}
 
@@ -278,7 +258,7 @@ def main(argumentos: list[str]) -> int:
     modo.add_argument("--chamadas", type=int, help="quantas chamadas pagas fazer, de 1 a 18")
     modo.add_argument("--recalcular", type=Path, nargs="+",
                       help="arquivos gravados; não custa nada")
-    p.add_argument("--casos", nargs="+", choices=CASOS, default=list(CASOS))
+    p.add_argument("--casos", nargs="+", choices=TODOS, default=list(CASOS))
     a = p.parse_args(argumentos)
 
     if a.recalcular:
@@ -287,11 +267,14 @@ def main(argumentos: list[str]) -> int:
     if not 1 <= a.chamadas <= 18:
         p.error("--chamadas vai de 1 a 18")
     nomes = [a.casos[i % len(a.casos)] for i in range(a.chamadas)]
+    for nome in nomes:
+        TODOS[nome].gerar()  # modelo público que falta aparece aqui, antes de pagar
     respostas, falhas = medir(nomes)
     if respostas:
         agora = datetime.now(UTC)
-        PASTA.mkdir(exist_ok=True)
-        arquivo = PASTA / f"{agora:%Y-%m-%d-%H%M%S}.json"
+        pasta = PASTA_PUBLICOS if set(nomes) & set(CASOS_PUBLICOS) else PASTA
+        pasta.mkdir(exist_ok=True)
+        arquivo = pasta / f"{agora:%Y-%m-%d-%H%M%S}.json"
         arquivo.write_text(json.dumps({
             "medido_em": agora.isoformat(timespec="seconds"),
             "versao_do_pedido": versao_do_pedido(), "respostas": respostas,
