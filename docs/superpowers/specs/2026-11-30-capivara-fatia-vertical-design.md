@@ -644,6 +644,22 @@ prompt, contrato e gabarito tinham o mesmo autor.
 7. **O que continua descoberto:** nenhum dos cinco tem multa em dinheiro, e todos vêm do setor
    público. NDA entre empresas, com multa e negociação, segue sem medição.
 
+**D36 — Resultado nos textos de outras pessoas (2026-12-20).** Cinco chamadas ao `gemini-helium`,
+uma por contrato. Quatro responderam, por US$ 0,20 a preço de tabela.
+
+1. **76 itens, nenhum errado.** O gabarito não mudou depois de ver as respostas. Em 5 dos 76, o
+   acerto depende da segunda leitura que D35 já aceitava; nos outros 71, é a leitura principal.
+2. **Um aviso do código, e procedente:** o modelo trocou "e que esta perdurará" por "e esta
+   perdurará" ao citar o contrato da UFG. O valor estava certo, e a citação não era literal.
+3. **O contrato da Unicamp foi recusado pelo Gemini, com motivo `RECITATION`:** a resposta repetia
+   texto que ele reconhece como publicado. Pedimos citação literal, e NDA costuma ser feito de
+   texto padrão, então isso pode atingir contrato real. Há relatos do mesmo bloqueio em documentos
+   jurídicos de quem os enviou. Não sabemos se repetir o pedido resolve: foi uma tentativa só.
+4. **Hoje, essa recusa encerra a análise em `erro`**, com um motivo que o usuário não entende. E a
+   medição não soma o custo de um pedido recusado, que o provedor pode cobrar.
+5. **O que isto não prova:** uma resposta por contrato não mede variação, e quatro contratos são
+   poucos. Continuam sem medição os itens de D35.7.
+
 ## 10. Modelo de dados da fatia
 
 Dez tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as

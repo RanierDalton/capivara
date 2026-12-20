@@ -36,6 +36,14 @@ def test_contrato_gerado_nao_cita_instituicao_nem_pessoa_do_original(nome):
     assert mp.gerar(nome) == mp.gerar(nome)
 
 
+def test_respostas_reais_gravadas_nao_tem_erro():
+    respostas = [r for f in medicao.PASTA_PUBLICOS.glob("*.json") for r in medicao.gravadas(f)]
+    assert len(respostas) >= 4
+    for r in respostas:
+        com_modelo(r["caso"])
+    assert "erro_" not in medicao.relatorio(respostas).split("\n\n")[1]
+
+
 def servidor(conteudo: bytes) -> httpx.Client:
     return httpx.Client(transport=httpx.MockTransport(lambda _: httpx.Response(200, content=conteudo)))
 
