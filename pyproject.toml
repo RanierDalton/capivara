@@ -24,6 +24,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "playwright>=1.66.1",
     "pytest",
     "pytest-asyncio",
     "reportlab",
@@ -42,5 +43,6 @@ testpaths = ["tests"]
 asyncio_default_fixture_loop_scope = "function"
 markers = [
     "integracao: precisa do docker compose de pé (Postgres e MinIO)",
+    "navegador: abre a tela no Chrome instalado na máquina",
     "live: chama o modelo de verdade e custa dinheiro; só roda com -m live",
 ]

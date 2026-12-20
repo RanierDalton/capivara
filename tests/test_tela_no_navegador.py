@@ -1,0 +1,333 @@
+"""A tela de revisão num Chrome de verdade, do clique ao que fica gravado no banco.
+
+Usa o Chrome instalado na máquina, sem baixar outro. O modelo e a BrasilAPI são simulados.
+"""
+
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import replace
+from types import SimpleNamespace
+
+import pytest
+import uvicorn
+from playwright.sync_api import Dialog, Locator, Page, Request, Route, expect, sync_playwright
+
+from capivara.main import criar_app
+from capivara.servicos.expurgo import expurgar
+from capivara.servicos.pipeline import processar, receber
+from tests.fakes import ExtratorFake, deps_de_teste, resultado_da_extracao
+from tests.fixtures import extracoes
+from tests.fixtures import gerar_ndas as ndas
+
+pytestmark = [pytest.mark.integracao, pytest.mark.navegador]
+
+
+@contextmanager
+def servidor(deps) -> Iterator[str]:
+    """A aplicação de verdade numa porta livre: o TestClient não atende um navegador."""
+    s = uvicorn.Server(uvicorn.Config(criar_app(deps), host="127.0.0.1", port=0,
+                                      log_level="warning", timeout_graceful_shutdown=5))
+    linha = threading.Thread(target=s.run, daemon=True)
+    linha.start()
+    try:
+        while not s.started:
+            assert linha.is_alive(), "o servidor de teste não subiu"
+            linha.join(0.02)
+        yield f"http://127.0.0.1:{s.servers[0].sockets[0].getsockname()[1]}"
+    finally:
+        s.should_exit = True
+        linha.join(15)
+
+
+@pytest.fixture(scope="module")
+def chrome():
+    with sync_playwright() as p:
+        navegador = p.chromium.launch(channel="chrome")
+        yield navegador
+        navegador.close()
+
+
+@pytest.fixture
+def abrir(chrome, abrir_sessao):
+    """Sobe a aplicação e abre a tela. No fim, nenhum teste pode ter deixado erro de script."""
+    abertos, erros = [], []
+
+    def _abrir(dados: dict | None = None, extrator=None) -> SimpleNamespace:
+        deps = deps_de_teste(abrir_sessao, dados)
+        if extrator:
+            deps = replace(deps, extrator=extrator)
+        contexto_servidor = servidor(deps)
+        url = contexto_servidor.__enter__()
+        contexto = chrome.new_context(locale="pt-BR", timezone_id="America/Sao_Paulo")
+        abertos.append((contexto, contexto_servidor))
+        contexto.set_default_timeout(10_000)
+        pagina = contexto.new_page()
+        pagina.on("pageerror", lambda e: erros.append(str(e)))
+        # Resposta de erro da API também sai no console, e há testes que a provocam.
+        pagina.on("console", lambda m: erros.append(m.text) if m.type == "error"
+                  and not m.text.startswith("Failed to load resource") else None)
+        return SimpleNamespace(pagina=pagina, url=url, deps=deps)
+
+    yield _abrir
+    for contexto, contexto_servidor in abertos:
+        contexto.close()
+        contexto_servidor.__exit__(None, None, None)
+    assert erros == []
+
+
+@pytest.fixture
+def em_revisao(abrir):
+    """Um contrato já analisado, aberto na tela."""
+    def _abrir(dados: dict | None = None) -> SimpleNamespace:
+        t = abrir(dados)
+        t.id = receber(ndas.nda_completo(), "NDA", t.deps)
+        processar(t.id, t.deps)
+        t.pagina.goto(f"{t.url}/#/contratos/{t.id}")
+        expect(t.pagina.get_by_role("heading", name="Precisa da sua decisão")).to_be_visible()
+        return t
+    return _abrir
+
+
+def item(pagina: Page, titulo: str) -> Locator:
+    return pagina.get_by_role("article", name=titulo, exact=True)
+
+
+def clicar(onde: Page | Locator, botao: str) -> None:
+    onde.get_by_role("button", name=botao, exact=True).click()
+
+
+def concluir(pagina: Page) -> Locator:
+    return pagina.get_by_role("button", name="Concluir revisão")
+
+
+def confirmar_o_que_falta(pagina: Page) -> None:
+    obrigatorios = pagina.locator(".grupo", has=pagina.get_by_role(
+        "heading", name="Precisa da sua decisão"))
+    botoes = obrigatorios.get_by_role("button", name="Confirmar", exact=True)
+    while botoes.count():
+        botoes.first.click()
+
+
+def consultar(t: SimpleNamespace) -> dict:
+    return t.pagina.request.get(f"{t.url}/contratos/{t.id}").json()
+
+
+def campo(contrato: dict, nome: str) -> dict:
+    return next(c for c in contrato["campos"] if c["campo"] == nome)
+
+
+def test_do_envio_do_pdf_a_revisao_concluida(abrir):
+    class ExtratorQueEspera(ExtratorFake):
+        liberado = threading.Event()
+
+        def extrair(self, pdf):
+            assert self.liberado.wait(20)
+            return super().extrair(pdf)
+
+    extrator = ExtratorQueEspera(resultado_da_extracao(extracoes.nda_completo()))
+    t = abrir(extrator=extrator)
+    p = t.pagina
+    p.goto(t.url)
+    expect(p.get_by_role("heading", name="Nenhum contrato espera revisão")).to_be_visible()
+    p.get_by_label("Enviar um NDA em PDF").set_input_files(
+        {"name": "nda.pdf", "mimeType": "application/pdf", "buffer": ndas.nda_completo()})
+    clicar(p, "Analisar")
+    expect(p.get_by_role("heading", name="Analisando o contrato")).to_be_visible()
+
+    extrator.liberado.set()  # a tela tem de perceber sozinha que a análise acabou
+    expect(p.get_by_role("heading", name="ACME TECNOLOGIA LTDA e BETA SERVIÇOS S.A.")).to_be_visible()
+    t.id = p.url.rsplit("/", 1)[1]
+    obrigatorios = [c for c in consultar(t)["campos"] if c["pendencia"]]
+    assert len(obrigatorios) >= 5
+    expect(p.get_by_text(f"0 de {len(obrigatorios)} obrigatórios decididos")).to_be_visible()
+    expect(concluir(p)).to_be_disabled()
+
+    confirmar_o_que_falta(p)
+    expect(p.get_by_text(f"{len(obrigatorios)} de {len(obrigatorios)} obrigatórios")).to_be_visible()
+    concluir(p).click()
+    expect(p.get_by_text("Revisão registrada.")).to_be_visible()
+    salvo = consultar(t)
+    assert salvo["status"] == "concluido"
+    assert all(c["revisado_por_humano"] for c in salvo["campos"] if c["id"] in
+               {o["id"] for o in obrigatorios})
+
+    p.get_by_role("link", name="Todos os contratos").click()
+    expect(p.get_by_role("listitem")).to_contain_text("Revisado")
+
+
+def test_correcoes_chegam_ao_banco_no_formato_certo(em_revisao):
+    t = em_revisao()
+    p = t.pagina
+
+    multa = item(p, "Multa")
+    clicar(multa, "Corrigir")
+    multa.get_by_role("textbox").fill("50.00")  # cinquenta reais ou engano? a tela pergunta
+    clicar(multa, "Usar este valor")
+    expect(multa.get_by_role("alert")).to_contain_text("Não entendi o valor")
+    multa.get_by_role("textbox").fill("R$ 80.000,50")
+    clicar(multa, "Usar este valor")
+    expect(multa).to_contain_text("Antes: R$ 50.000,00")
+
+    fim = item(p, "Fim da vigência")
+    clicar(fim, "Corrigir")
+    fim.get_by_label("Valor correto").fill("2029-11-30")
+    clicar(fim, "Usar este valor")
+    expect(fim).to_contain_text("30/11/2029")
+
+    renovacao = item(p, "Renovação automática")
+    clicar(renovacao, "Corrigir")
+    renovacao.get_by_role("combobox").select_option("Não")
+    clicar(renovacao, "Usar este valor")
+
+    inicio = item(p, "Início da vigência")
+    clicar(inicio, "Corrigir")
+    inicio.get_by_label("Não consta no contrato").check()
+    clicar(inicio, "Usar este valor")
+
+    p.get_by_text("Cláusulas (9)").click()
+    foro = item(p, "Cláusula: Foro ou lei aplicável")
+    clicar(foro, "Corrigir")
+    foro.get_by_role("combobox").select_option("Ausente")
+    clicar(foro, "Usar este valor")
+
+    p.get_by_text("Partes (2)").click()
+    parte = item(p, "BETA SERVIÇOS S.A. (receptora)")
+    clicar(parte, "Corrigir")
+    parte.get_by_role("textbox").fill("99.777")
+    clicar(parte, "Usar este valor")
+    expect(parte.get_by_role("alert")).to_contain_text("CNPJ ou CPF completo")
+    clicar(parte, "Cancelar")
+
+    confirmar_o_que_falta(p)
+    expect(p.get_by_text(", mais 1")).to_be_visible()
+    concluir(p).click()
+    expect(p.get_by_text("Revisão registrada. O risco foi de")).to_be_visible()
+
+    salvo = consultar(t)
+    assert campo(salvo, "valor_multa")["valor"] == "80000.50"
+    assert campo(salvo, "valor_multa")["valor_extraido"] == "50000.00"
+    assert campo(salvo, "vigencia_fim")["valor"] == "2029-11-30"
+    assert campo(salvo, "renovacao_automatica")["valor"] == "false"
+    assert campo(salvo, "vigencia_inicio")["valor"] is None
+    assert campo(salvo, "vigencia_meses")["valor"] == "24"
+    [foro_salvo] = [c for c in salvo["clausulas"] if c["clausula_tipo"] == "foro"]
+    assert foro_salvo["presente"] == "ausente"
+    assert salvo["partes"][1]["documento"] == "99777555000101"
+    p.get_by_text("Prazos e valores (8)").click()
+    expect(item(p, "Multa")).to_contain_text("O modelo disse: R$ 50.000,00")
+
+
+def test_desfazer_bloqueia_a_conclusao_de_novo(em_revisao):
+    p = em_revisao().pagina
+    confirmar_o_que_falta(p)
+    expect(concluir(p)).to_be_enabled()
+    clicar(item(p, "Multa"), "Desfazer")
+    expect(concluir(p)).to_be_disabled()
+    expect(item(p, "Multa").get_by_role("button", name="Confirmar")).to_be_focused()
+
+
+def test_texto_hostil_do_contrato_aparece_como_texto(em_revisao):
+    ataque = "<img src=x onerror=alert(1)><script>alert(2)</script>"
+    dados = extracoes.nda_completo()
+    dados["partes"][0]["nome_razao_social"] = ataque
+    for c in dados["campos"]:
+        c["trecho_fonte"] = ataque
+    dados["clausulas"][0] |= {"trecho_fonte": ataque, "risco_detectado": ataque}
+    t = em_revisao(dados)
+    dialogos: list[str] = []
+    t.pagina.on("dialog", lambda d: (dialogos.append(d.message), d.dismiss()))
+    expect(item(t.pagina, "Multa").locator("blockquote")).to_have_text(ataque)
+    expect(t.pagina.get_by_role("heading", level=1)).to_contain_text(ataque)
+    assert t.pagina.locator("#tela img, #tela script").count() == 0
+    t.pagina.get_by_role("link", name="Todos os contratos").click()
+    expect(t.pagina.get_by_role("listitem")).to_contain_text(ataque)
+    assert t.pagina.locator("#tela img, #tela script").count() == 0 and dialogos == []
+
+
+def test_ver_pagina_abre_o_pdf_na_pagina_citada(em_revisao):
+    dados = extracoes.nda_completo()
+    next(c for c in dados["campos"] if c["campo"] == "valor_multa")["pagina"] = 2
+    t = em_revisao(dados)
+    quadro = t.pagina.get_by_title("PDF original do contrato")
+    antes = quadro.get_attribute("src")
+    assert "#page=1&" in antes
+    with t.pagina.expect_response(lambda r: "/arquivo?v=2" in r.url) as resposta:
+        clicar(item(t.pagina, "Multa"), "Ver página 2")
+    assert resposta.value.ok and resposta.value.headers["content-type"] == "application/pdf"
+    depois = quadro.get_attribute("src")
+    # O endereço também muda: trocar só o #page não move o leitor de PDF.
+    assert "#page=2&" in depois and depois.split("#")[0] != antes.split("#")[0]
+
+
+def test_sair_com_decisao_nao_enviada_pede_confirmacao(em_revisao):
+    t = em_revisao()
+    p = t.pagina
+    clicar(item(p, "Multa"), "Confirmar")
+    perguntas: list[str] = []
+
+    def responder(sair: bool):
+        def _responder(d: Dialog) -> None:
+            perguntas.append(d.type)
+            d.accept() if sair else d.dismiss()
+        return _responder
+
+    p.once("dialog", responder(sair=False))
+    p.get_by_role("link", name="Todos os contratos").click()
+    expect(p.get_by_text("1 de ")).to_be_visible()
+    expect(item(p, "Multa")).to_contain_text("Confirmado")
+    assert p.url.endswith(f"#/contratos/{t.id}")
+
+    p.once("dialog", responder(sair=False))
+    with p.expect_event("dialog"):
+        p.close(run_before_unload=True)
+    expect(item(p, "Multa")).to_contain_text("Confirmado")
+
+    p.once("dialog", responder(sair=True))
+    p.get_by_role("link", name="Todos os contratos").click()
+    expect(p.get_by_role("heading", name="1 contrato espera revisão")).to_be_visible()
+    assert perguntas == ["confirm", "beforeunload", "confirm"]
+
+
+def test_falha_ao_enviar_a_revisao_nao_perde_as_decisoes(em_revisao):
+    t = em_revisao()
+    p = t.pagina
+    confirmar_o_que_falta(p)
+    pedidos: list[Request] = []
+
+    def falhar_uma_vez(rota: Route, pedido: Request) -> None:
+        pedidos.append(pedido)
+        rota.abort() if len(pedidos) == 1 else rota.continue_()
+
+    p.route("**/revisao", falhar_uma_vez)
+    concluir(p).click()
+    expect(p.get_by_role("status")).to_contain_text("Sem resposta do servidor")
+    assert consultar(t)["status"] == "aguardando_revisao"
+    expect(item(p, "Multa")).to_contain_text("Confirmado")
+    concluir(p).click()
+    expect(p.get_by_text("Revisão registrada.")).to_be_visible()
+    assert len(pedidos) == 2 and pedidos[0].post_data == pedidos[1].post_data
+
+
+def test_arquivo_recusado_explica_o_motivo_e_deixa_tentar_de_novo(abrir):
+    t = abrir()
+    t.pagina.goto(t.url)
+    t.pagina.get_by_label("Enviar um NDA em PDF").set_input_files(
+        {"name": "nda.pdf", "mimeType": "application/pdf", "buffer": b"isto nao e um pdf"})
+    clicar(t.pagina, "Analisar")
+    expect(t.pagina.get_by_role("status")).to_contain_text("o arquivo não é um PDF")
+    expect(t.pagina.get_by_role("button", name="Analisar")).to_be_enabled()
+
+
+def test_contrato_com_erro_ou_expurgado_mostra_o_que_houve(abrir):
+    t = abrir()
+    com_erro = receber(ndas.pdf_escaneado_sem_texto(), "NDA", t.deps)
+    processar(com_erro, t.deps)
+    apagado = receber(ndas.nda_completo(), "NDA", t.deps)
+    processar(apagado, t.deps)
+    expurgar(apagado, t.deps)
+    for contrato_id, titulo in ((com_erro, "A análise não terminou"),
+                                (apagado, "Contrato expurgado")):
+        t.pagina.goto(f"{t.url}/#/contratos/{contrato_id}")
+        expect(t.pagina.get_by_role("heading", name=titulo)).to_be_visible()
+        expect(t.pagina.get_by_role("link", name="Voltar à lista")).to_be_visible()

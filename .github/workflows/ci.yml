@@ -33,7 +33,8 @@ jobs:
         run: |
           uv run alembic upgrade head
           uv run alembic check
-      # Sem chave de API: os testes pagos (`-m live`) são pulados.
+      # Sem chave de API: os testes pagos (`-m live`) são pulados. A tela é testada no Chrome
+      # que já vem no executor.
       - name: Testes
         run: uv run pytest -q
       - name: Logs dos serviços
