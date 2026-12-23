@@ -68,6 +68,14 @@ uv run python -m tests.verificar_sancoes
 
 Só CNPJ é consultado. Sanção em vigor leva a faixa a pelo menos "alto", e uma consulta limpa nunca baixa a nota. "Nada encontrado" não é certidão negativa, e essas sanções tratam de contratos com o poder público, não de contratos entre empresas.
 
+### Prazo de retenção (opcional)
+
+Com `RETENCAO_DIAS` no `.env`, cada contrato novo guarda a data até quando deve ficar. Vencer não apaga nada sozinho. Este comando lista os vencidos e só apaga se você digitar "apagar":
+
+```powershell
+uv run python -m capivara.retencao
+```
+
 ### Ver a tela sem chave de API
 
 Abre quatro NDAs fictícios já analisados, com respostas reais gravadas. Não chama o modelo, e só precisa do Docker, do `uv sync` e do `.env` copiado:
@@ -214,6 +222,7 @@ Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informa�
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.
+- **O prazo de retenção depende de alguém rodar o comando.** Contratos enviados sem `RETENCAO_DIAS` não têm prazo.
 - **O expurgo não alcança cópias:** backups e o log do Postgres podem guardar a chave antiga por um tempo, e o provedor de LLM segue a retenção dele.
 
 ## Documentação

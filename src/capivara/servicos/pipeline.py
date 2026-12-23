@@ -8,7 +8,7 @@ import logging
 import traceback
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from uuid import UUID, uuid4
 from zoneinfo import ZoneInfo
 
@@ -70,6 +70,7 @@ class Deps:
     limites: Limites
     hoje: Callable[[], date] = _hoje_no_brasil
     sancoes: ClienteSancoes | None = None  # None: sem chave, não consulta
+    retencao_dias: int | None = None  # None: contrato novo fica sem prazo
 
 
 def montar_deps(settings: Settings) -> Deps:
@@ -86,6 +87,7 @@ def montar_deps(settings: Settings) -> Deps:
         config_score=carregar_config(settings.score_config_path),
         limites=provedor.limites,
         sancoes=PortalTransparencia(chave_do_portal) if chave_do_portal else None,
+        retencao_dias=settings.retencao_dias,
     )
 
 
@@ -125,6 +127,7 @@ def receber(pdf: bytes, tipo: str, deps: Deps) -> UUID:
             s.add(Contrato(
                 id=contrato_id, organizacao_id=ORGANIZACAO_PADRAO, tipo=tipo, arquivo_url=chave,
                 dek_embrulhada=embrulhar(dek, deps.chaves), marca_arquivo=marca,
+                retencao_ate=deps.retencao_dias and deps.hoje() + timedelta(deps.retencao_dias),
             ))
     except IntegrityError:
         deps.blob.delete(chave)

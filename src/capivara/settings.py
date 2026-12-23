@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     llm_provider: Literal["anthropic", "gemini"] = "anthropic"
     llm_modelo: str | None = None  # vazio usa o padrão do provedor
 
+    # Dias de guarda a partir do envio. Vazio: o contrato fica sem prazo.
+    retencao_dias: int | None = Field(default=None, ge=1, le=36500)
+
     score_config_path: str = "config/score_nda.yaml"
 
 
