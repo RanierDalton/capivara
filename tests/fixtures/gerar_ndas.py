@@ -9,7 +9,9 @@ Os textos ficam expostos em constantes para que os testes saibam o gabarito.
 from io import BytesIO
 from uuid import uuid4
 
+import pypdfium2
 from PIL import Image, ImageDraw
+from pypdf import PdfReader, PdfWriter
 from reportlab.lib.enums import TA_JUSTIFY
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
@@ -167,6 +169,29 @@ def nda_sigilo_indeterminado() -> bytes:
 def outro_envio(pdf: bytes | None = None) -> bytes:
     """O mesmo texto em outro arquivo: o sistema só reconhece o envio repetido byte a byte (D42)."""
     return (pdf or nda_completo()) + f"\n% envio {uuid4().hex}\n".encode()
+
+
+def escanear(pdf: bytes, paginas: set[int] | None = None, angulo: float = 0,
+             carimbo: str = "") -> bytes:
+    """Troca páginas (a primeira é 1; todas, se None) por fotos delas, como faz um scanner."""
+    escritor = PdfWriter()
+    originais = PdfReader(BytesIO(pdf)).pages
+    with pypdfium2.PdfDocument(pdf) as documento:
+        for n, original in enumerate(originais, 1):
+            if paginas is not None and n not in paginas:
+                escritor.add_page(original)
+                continue
+            foto = documento[n - 1].render(scale=200 / 72, grayscale=True).to_pil().convert("L")
+            foto = foto.rotate(angulo, Image.Resampling.BICUBIC, fillcolor=255)
+            saida = BytesIO()
+            pagina = canvas.Canvas(saida, pagesize=A4, invariant=1)
+            pagina.drawImage(ImageReader(foto), 0, 0, *A4)
+            pagina.drawString(60, 12, carimbo)
+            pagina.save()
+            escritor.add_page(PdfReader(saida).pages[0])
+    final = BytesIO()
+    escritor.write(final)
+    return final.getvalue()
 
 
 def pdf_escaneado_sem_texto() -> bytes:

@@ -170,6 +170,7 @@ class ContratoSaida(BaseModel):
     status: str
     erro_motivo: str | None
     data_upload: datetime
+    paginas_ocr: list[int]  # nelas, o texto que confere as citações veio de OCR
     partes: list[ParteSaida]
     campos: list[CampoSaida]
     clausulas: list[ClausulaSaida]
@@ -191,7 +192,7 @@ def montar_contrato(
 
     return ContratoSaida(
         id=c.id, tipo=c.tipo, status=c.status, erro_motivo=c.erro_motivo,
-        data_upload=c.data_upload,
+        data_upload=c.data_upload, paginas_ocr=c.paginas_ocr or [],
         partes=[
             ParteSaida(
                 id=p.id, tipo_pessoa=p.tipo_pessoa,

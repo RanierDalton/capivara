@@ -23,7 +23,7 @@ O modelo lê um NDA e responde "multa de R$ 90.000,00". O contrato diz R$ 50.000
 
 Cada item extraído traz um `trecho_fonte`. O `pypdf` lê o mesmo PDF por um caminho independente do modelo, e `verificar_ancoragem` (`src/capivara/servicos/ancoragem.py:16`) procura o trecho nesse texto.
 
-**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:48`) desfaz isso dos dois lados. Números e palavras ficam intactos.
+**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:72`) desfaz isso dos dois lados. Números e palavras ficam intactos.
 
 **Bordas protegidas.** Uma busca simples diria que "R$ 5.000" está em "R$ 5.000.000,00". Está mesmo, como sequência de caracteres, e é o erro que mais custaria. O trecho não pode começar nem terminar no meio de uma palavra ou número:
 
@@ -34,7 +34,7 @@ if alvo[-1].isdigit():
 
 **Trecho curto não prova nada.** "12" aparece em qualquer contrato. Abaixo de 8 caracteres, o limite em `TAMANHO_MINIMO` (`src/capivara/servicos/ancoragem.py:13`), o resultado é `nao_ancorado`.
 
-**PDF digitalizado é recusado.** Sem camada de texto não há gabarito, e `SemCamadaDeTexto` interrompe o processo em vez de seguir sem verificação.
+**PDF digitalizado precisa de um segundo leitor.** O modelo enxerga a foto da página, mas sem texto não há gabarito. O Tesseract lê essas páginas por outro caminho (`src/capivara/adapters/ocr.py`), e a comparação continua exata: onde os dois leem diferente, uma pessoa decide. Pedir o texto ao próprio modelo faria um erro de leitura aparecer igual nos dois lados. Sem OCR instalado, `SemCamadaDeTexto` interrompe o processo em vez de seguir sem verificação (D44).
 
 ## Alternativas e por que não
 

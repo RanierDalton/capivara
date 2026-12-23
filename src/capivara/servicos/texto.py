@@ -7,6 +7,8 @@ from io import BytesIO
 from pypdf import PdfReader
 from pypdf.errors import PyPdfError
 
+from capivara.adapters.ocr import LeitorOcr
+
 MINIMO_DE_CARACTERES = 200
 
 _EQUIVALENTES = str.maketrans(
@@ -25,17 +27,39 @@ class PdfInvalido(Exception):
 
 
 class SemCamadaDeTexto(Exception):
-    """PDF só com imagem. OCR está fora da Fase 0 (spec §3)."""
+    """PDF só com imagem, sem OCR instalado ou que o OCR não conseguiu ler."""
+
+
+def _tem_pouco_texto(texto: str) -> bool:
+    return len("".join(texto.split())) < MINIMO_DE_CARACTERES
+
+
+def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int]]:
+    """O texto e as páginas (a primeira é 1) que precisaram de OCR (D44)."""
+    try:
+        folhas = PdfReader(BytesIO(pdf)).pages
+        textos = [folha.extract_text() for folha in folhas]
+        # Pouco texto e uma imagem: digitalizada. O pouco costuma ser o carimbo da assinatura
+        # eletrônica, e por isso ele fica, junto com o que o OCR ler.
+        digitalizadas = [
+            i for i, folha in enumerate(folhas) if _tem_pouco_texto(textos[i]) and len(folha.images)
+        ] if ocr else []
+    except PyPdfError as erro:
+        raise PdfInvalido("não foi possível ler o PDF") from erro
+    if ocr and digitalizadas:
+        for i, lido in zip(digitalizadas, ocr.ler(pdf, digitalizadas), strict=True):
+            textos[i] += "\n" + lido
+    texto = "\n".join(textos)
+    if _tem_pouco_texto(texto):
+        raise SemCamadaDeTexto(
+            "o PDF parece digitalizado, e o OCR não conseguiu ler texto suficiente" if ocr else
+            "o PDF parece digitalizado, e o OCR não está instalado"
+        )
+    return texto, [i + 1 for i in digitalizadas]
 
 
 def extrair_texto(pdf: bytes) -> str:
-    try:
-        texto = "\n".join(pagina.extract_text() for pagina in PdfReader(BytesIO(pdf)).pages)
-    except PyPdfError as erro:
-        raise PdfInvalido("não foi possível ler o PDF") from erro
-    if len("".join(texto.split())) < MINIMO_DE_CARACTERES:
-        raise SemCamadaDeTexto("o PDF não tem texto suficiente; parece digitalizado")
-    return texto
+    return ler_texto(pdf, ocr=None)[0]
 
 
 def contar_paginas(pdf: bytes) -> int:

@@ -27,6 +27,10 @@ jobs:
           enable-cache: true
       - name: Instalar dependências
         run: uv sync --locked
+      - name: Instalar o Tesseract
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por
       - name: Subir Postgres e MinIO
         run: docker compose up -d --wait --wait-timeout 120
       - name: Migrar e comparar com os modelos
