@@ -44,7 +44,7 @@ confiabilidade suficiente para alguém agir em cima?** Todo o resto do roadmap
 - Envio real de e-mail/alerta. As linhas de alerta são calculadas e persistidas;
   nada é despachado.
 - Celery/RabbitMQ. Processamento assíncrono usa `BackgroundTasks` do FastAPI.
-- OCR de documento escaneado.
+- OCR de documento escaneado. Revisto depois: OCR local e opcional (D44).
 - Módulo avançado de due diligence (CNJ Datajud, Portal da Transparência) e todo
   o fluxo de consentimento. O schema nasce preparado; o código não existe.
   Revisto depois: CEIS e CNEP são consultados por CNPJ, sem consentimento (D40).
@@ -813,6 +813,38 @@ banco e nenhum código a preenchia.
 6. **Se um arquivo não puder ser apagado, os outros seguem.** O contrato já está ilegível e sai da
    lista; o comando mostra o id para repetir pelo `DELETE`.
 
+**D44 — OCR local com o Tesseract, só nas páginas digitalizadas (2026-12-23).** Decisão do usuário,
+depois de um teste.
+
+1. **O modelo já lê a imagem; o que faltava era o texto para conferir as citações.** Pedir esse texto
+   ao próprio modelo faria dele o conferente de si mesmo. Serviço de nuvem foi descartado porque
+   mais uma empresa receberia o contrato inteiro.
+2. **Tesseract, e não RapidOCR.** Foram 169 citações reais do modelo, em 10 NDAs fictícios
+   transformados em imagem. Citações corretas ainda encontradas:
+
+   | Digitalização simulada | Tesseract | RapidOCR padrão | RapidOCR latino |
+   |---|---|---|---|
+   | Boa, 300 dpi | 169 | 142 | 141 |
+   | Inclinada 1,5°, 200 dpi | 146 | 119 | 108 |
+   | Ruim, 150 dpi | 128 | 105 | 113 |
+
+   A maior parte da diferença veio do contrato em duas colunas. O Tesseract levou cerca de 1,3 s por
+   página, e o RapidOCR, 7,3 s.
+3. **A página é endireitada antes.** Nas inclinadas, 146 viraram 154. Nas ruins não ajudou (125).
+4. **A decisão é por página:** menos de 200 caracteres e pelo menos uma imagem. Antes, o limite valia
+   para o arquivo inteiro, e um PDF com parte das páginas digitalizada passava sem aviso. O pouco
+   texto que a página tiver fica, porque costuma ser o carimbo da assinatura eletrônica.
+5. **A conferência continua exata.** Citação que o OCR leu diferente vai para uma pessoa. Aceitar
+   semelhança deixaria passar "3.200.009" por "3.200.000".
+6. **`paginas_ocr` guarda quais páginas foram lidas assim**, e a tela avisa para conferir os valores.
+7. **O OCR é opcional.** Sem o Tesseract, o PDF digitalizado termina em erro, com o motivo, e o misto
+   segue como antes. `TESSERACT_CMD` errado falha na subida.
+8. **Imagem e texto passam por pipe**, sem arquivo temporário: em disco, o contrato ficaria legível
+   fora da cifra. O PDFium não aceita duas threads, então há uma trava em volta dele.
+9. **O que não foi verificado:** papel de verdade, com carimbo, dobra ou foto de celular, e a leitura
+   dessas imagens pelo modelo. Página deitada ou de cabeça para baixo não é corrigida, e quadros
+   perdem linhas no OCR.
+
 ## 10. Modelo de dados da fatia
 
 Onze tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -822,7 +854,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 |---|---|
 | `organizacoes` | `nome`, `cnpj` |
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
-| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `payload_llm`+🔒, `erro_motivo`+, `marca_arquivo`+ (D42) |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `paginas_ocr`+ (D44), `payload_llm`+🔒, `erro_motivo`+, `marca_arquivo`+ (D42) |
 | `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
 | `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `conferencia`+, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |

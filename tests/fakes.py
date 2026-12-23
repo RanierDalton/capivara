@@ -105,6 +105,17 @@ def resultado_da_extracao(dados: dict) -> ResultadoExtracao:
     )
 
 
+class FakeOcr:
+    """Devolve o texto combinado e anota as páginas pedidas (a primeira é 0)."""
+
+    def __init__(self, texto: str) -> None:
+        self.texto, self.pedidas = texto, []
+
+    def ler(self, pdf, paginas):
+        self.pedidas += paginas
+        return [self.texto for _ in paginas]
+
+
 def deps_de_teste(abrir_sessao, dados: dict | None = None) -> Deps:
     cadastro = RespostaCnpj(
         situacao="ativa", descricao_situacao="ATIVA", razao_social="ACME TECNOLOGIA LTDA",

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session, sessionmaker
 from capivara.adapters.blob import BlobStore, S3BlobStore
 from capivara.adapters.brasilapi import BrasilApi, ClienteCadastral
 from capivara.adapters.extrator import Extrator, ExtratorLlm, criar_provedor
+from capivara.adapters.ocr import FalhaDeOcr, LeitorOcr, localizar_tesseract
 from capivara.adapters.transparencia import ClienteSancoes, ConsultaSancoes, PortalTransparencia
 from capivara.crypto.envelope import (
     cifrar, cifrar_texto, decifrar, desembrulhar, embrulhar, gerar_dek,
@@ -39,7 +40,7 @@ from capivara.servicos.ancoragem import verificar_ancoragem
 from capivara.servicos.conferencia import conferir_valor
 from capivara.servicos.sancoes import consultar_sancoes, para_linha
 from capivara.servicos.score import ConfigScore, Score, calcular, carregar_config
-from capivara.servicos.texto import PdfInvalido, SemCamadaDeTexto, extrair_texto
+from capivara.servicos.texto import PdfInvalido, SemCamadaDeTexto, ler_texto
 from capivara.servicos.validacao import (
     ResultadoValidacao, cnpj_valido, normalizar_documento, validar_parte,
 )
@@ -48,7 +49,7 @@ from capivara.settings import Settings
 log = logging.getLogger(__name__)
 
 # As mensagens destas exceções nunca trazem conteúdo do contrato, então podem ir para o banco.
-FALHAS_ESPERADAS = (PdfInvalido, SemCamadaDeTexto, PdfGrandeDemais, FalhaDeExtracao)
+FALHAS_ESPERADAS = (PdfInvalido, SemCamadaDeTexto, FalhaDeOcr, PdfGrandeDemais, FalhaDeExtracao)
 
 
 def _hoje_no_brasil() -> date:
@@ -71,6 +72,7 @@ class Deps:
     hoje: Callable[[], date] = _hoje_no_brasil
     sancoes: ClienteSancoes | None = None  # None: sem chave, não consulta
     retencao_dias: int | None = None  # None: contrato novo fica sem prazo
+    ocr: LeitorOcr | None = None  # None: PDF digitalizado termina em erro
 
 
 def montar_deps(settings: Settings) -> Deps:
@@ -88,6 +90,7 @@ def montar_deps(settings: Settings) -> Deps:
         limites=provedor.limites,
         sancoes=PortalTransparencia(chave_do_portal) if chave_do_portal else None,
         retencao_dias=settings.retencao_dias,
+        ocr=localizar_tesseract(settings.tesseract_cmd),
     )
 
 
@@ -194,12 +197,14 @@ def _encerrar_com_erro(contrato_id: UUID, motivo: str, deps: Deps) -> None:
 def _analisar(contrato_id: UUID, chave: str, dek_embrulhada: bytes, deps: Deps) -> None:
     dek = desembrulhar(dek_embrulhada, deps.chaves)
     pdf = decifrar(deps.blob.get(chave), dek)
-    texto = extrair_texto(pdf)  # antes do LLM: PDF digitalizado não gasta token
+    # Antes do LLM: PDF que não dá para conferir não gasta token.
+    texto, paginas_ocr = ler_texto(pdf, deps.ocr)
     resultado = deps.extrator.extrair(pdf)
     with deps.abrir_sessao() as s, s.begin():
         # Gravado à parte: a resposta já foi paga, e não se perde se algo adiante falhar.
         if not _atualizar_em_andamento(
             s, contrato_id, texto_gabarito=cifrar_texto(texto, dek),
+            paginas_ocr=paginas_ocr,
             payload_llm=cifrar_texto(resultado.payload_bruto, dek),
         ):
             return

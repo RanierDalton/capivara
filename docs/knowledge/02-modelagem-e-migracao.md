@@ -17,9 +17,9 @@ O modelo original ligava o score de risco apenas à parte (a empresa). Só que a
 
 ## Como foi aplicado aqui
 
-**Score com dono certo.** `ScoreRisco` (`src/capivara/db/models.py:177`) tem `contrato_id` obrigatório e `parte_id` opcional.
+**Score com dono certo.** `ScoreRisco` (`src/capivara/db/models.py:178`) tem `contrato_id` obrigatório e `parte_id` opcional.
 
-**Regra de privacidade no banco.** Nome de empresa é público; nome de pessoa física é cifrado. A regra é um `CHECK` (`src/capivara/db/models.py:91`):
+**Regra de privacidade no banco.** Nome de empresa é público; nome de pessoa física é cifrado. A regra é um `CHECK` (`src/capivara/db/models.py:92`):
 
 ```python
 "tipo_pessoa = 'PJ' OR nome_razao_social IS NULL"
@@ -27,9 +27,9 @@ O modelo original ligava o score de risco apenas à parte (a empresa). Só que a
 
 Um bug no pipeline gera erro, em vez de um nome em claro gravado em silêncio.
 
-**Append-only com ordem confiável.** O score corrente é a linha mais recente. No Postgres, `now()` devolve a hora de início da transação, então dois scores gravados juntos empatariam. A coluna usa `clock_timestamp()` (`src/capivara/db/models.py:194`), e `test_scores_da_mesma_transacao_tem_ordem` prova a diferença.
+**Append-only com ordem confiável.** O score corrente é a linha mais recente. No Postgres, `now()` devolve a hora de início da transação, então dois scores gravados juntos empatariam. A coluna usa `clock_timestamp()` (`src/capivara/db/models.py:195`), e `test_scores_da_mesma_transacao_tem_ordem` prova a diferença.
 
-**Saída do modelo preservada.** `CampoExtraido` (`src/capivara/db/models.py:115`) separa `valor_extraido` de `valor_corrigido`. Corrigir não apaga o que o LLM disse.
+**Saída do modelo preservada.** `CampoExtraido` (`src/capivara/db/models.py:116`) separa `valor_extraido` de `valor_corrigido`. Corrigir não apaga o que o LLM disse.
 
 **Downgrade que limpa tudo.** O Alembic gera a migração comparando modelos e banco, mas não remove os tipos enum no downgrade. O teste `test_downgrade_limpa_tudo` reprovou a versão gerada, e o `DROP TYPE` foi acrescentado à mão em `migrations/versions/0001_inicial.py:199`.
 

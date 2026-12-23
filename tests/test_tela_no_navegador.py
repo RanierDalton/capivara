@@ -17,7 +17,7 @@ from capivara.main import criar_app
 from capivara.servicos.expurgo import expurgar
 from capivara.servicos.pipeline import processar, receber
 from tests.fakes import (
-    ExtratorFake, FakeSancoes, deps_de_teste, resultado_da_extracao, sancao,
+    ExtratorFake, FakeOcr, FakeSancoes, deps_de_teste, resultado_da_extracao, sancao,
 )
 from tests.fixtures import extracoes
 from tests.fixtures import gerar_ndas as ndas
@@ -279,6 +279,16 @@ def test_consulta_de_sancoes_incompleta_nao_parece_limpa(em_revisao):
     expect(acme).not_to_contain_text("Nenhuma sanção")
 
 
+def test_contrato_digitalizado_avisa_que_foi_lido_por_ocr(abrir):
+    t = abrir()
+    pdf = ndas.escanear(ndas.nda_completo(), paginas={2})
+    deps = replace(t.deps, ocr=FakeOcr("texto lido"))
+    cid = receber(pdf, "NDA", deps)
+    processar(cid, deps)
+    t.pagina.goto(f"{t.url}/#/contratos/{cid}")
+    expect(t.pagina.get_by_text("Páginas digitalizadas, lidas por OCR: 2.")).to_be_visible()
+
+
 def test_desfazer_bloqueia_a_conclusao_de_novo(em_revisao):
     p = em_revisao().pagina
     confirmar_o_que_falta(p)
@@ -337,7 +347,7 @@ def test_sair_com_decisao_nao_enviada_pede_confirmacao(em_revisao):
     p.get_by_role("link", name="Todos os contratos").click()
     expect(p.get_by_text("1 de ")).to_be_visible()
     expect(item(p, "Multa")).to_contain_text("Confirmado")
-    assert p.url.endswith(f"#/contratos/{t.id}")
+    expect(p).to_have_url(f"{t.url}/#/contratos/{t.id}")  # a tela desfaz a saída depois do clique
 
     p.once("dialog", responder(sair=False))
     with p.expect_event("dialog"):

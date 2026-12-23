@@ -81,6 +81,7 @@ class Contrato(Base):
     retencao_ate: Mapped[date | None]
     dek_embrulhada: Mapped[Cifrado | None]  # nula depois do expurgo
     texto_gabarito: Mapped[Cifrado | None]
+    paginas_ocr: Mapped[list[int] | None] = mapped_column(JSONB)  # lidas por OCR (D44)
     payload_llm: Mapped[Cifrado | None]
     marca_arquivo: Mapped[str | None]  # HMAC do PDF; nula depois do expurgo (D42)
 

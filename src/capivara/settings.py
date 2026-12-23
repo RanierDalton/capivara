@@ -33,6 +33,9 @@ class Settings(BaseSettings):
     llm_provider: Literal["anthropic", "gemini"] = "anthropic"
     llm_modelo: str | None = None  # vazio usa o padrão do provedor
 
+    # Opcional: caminho do Tesseract, se ele não estiver no PATH. Sem ele, não há OCR.
+    tesseract_cmd: str | None = None
+
     # Dias de guarda a partir do envio. Vazio: o contrato fica sem prazo.
     retencao_dias: int | None = Field(default=None, ge=1, le=36500)
 

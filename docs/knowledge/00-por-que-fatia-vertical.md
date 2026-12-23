@@ -26,7 +26,7 @@ A fatia vertical não é um spike: o código fica, com testes e migração.
 
 O corte aparece no schema. O modelo completo prevê `consentimentos` e `processos_judiciais`, e nenhuma delas existe. A `sancoes` veio depois, com a consulta ao CEIS e ao CNEP. O teste `test_tabelas_diferidas_nao_existem`, em `tests/test_schema.py`, torna essa ausência uma decisão verificada.
 
-Ao mesmo tempo, `ScoreRisco` (`src/capivara/db/models.py:177`) já tinha as colunas `score_judicial` e `score_sancoes`, nulas na Fase 0. A de sanções passou a ser usada sem migração. É uma exceção consciente ao YAGNI: o breakdown precisa declarar quais dimensões faltaram, e a ausência faz parte do resultado.
+Ao mesmo tempo, `ScoreRisco` (`src/capivara/db/models.py:178`) já tinha as colunas `score_judicial` e `score_sancoes`, nulas na Fase 0. A de sanções passou a ser usada sem migração. É uma exceção consciente ao YAGNI: o breakdown precisa declarar quais dimensões faltaram, e a ausência faz parte do resultado.
 
 **A resposta, até aqui.** Com a fatia pronta, o modelo acertou todos os campos em seis NDAs fictícios, duas vezes cada. O caminho técnico funciona. Se ele aguenta contratos reais, longos e mal digitalizados, ainda não foi medido.
 

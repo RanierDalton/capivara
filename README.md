@@ -68,6 +68,18 @@ uv run python -m tests.verificar_sancoes
 
 Só CNPJ é consultado. Sanção em vigor leva a faixa a pelo menos "alto", e uma consulta limpa nunca baixa a nota. "Nada encontrado" não é certidão negativa, e essas sanções tratam de contratos com o poder público, não de contratos entre empresas.
 
+### PDF digitalizado (opcional)
+
+Páginas que são só imagem precisam do [Tesseract](https://tesseract-ocr.github.io/tessdoc/Installation.html) com o idioma português. Ele roda na sua máquina, e o contrato não vai para mais ninguém. No Windows:
+
+```powershell
+winget install --interactive UB-Mannheim.TesseractOCR
+```
+
+Durante a instalação, marque "Portuguese" em "Additional language data". Depois, ponha o caminho em `TESSERACT_CMD`, no `.env`, e reinicie a API. No Ubuntu, instale `tesseract-ocr` e `tesseract-ocr-por`.
+
+A tela avisa quais páginas foram lidas por OCR. Ele erra letras e números, e cada diferença vira um item para conferir: em digitalizações simuladas, todas as citações corretas foram reconhecidas nas páginas boas, e cerca de três em quatro nas ruins.
+
 ### Prazo de retenção (opcional)
 
 Com `RETENCAO_DIAS` no `.env`, cada contrato novo guarda a data até quando deve ficar. Vencer não apaga nada sozinho. Este comando lista os vencidos e só apaga se você digitar "apagar":
@@ -118,7 +130,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 uv run pytest
 ```
 
-Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Treze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
+Precisa do Docker de pé e do Chrome instalado, mas não de chave de API nem de internet. Catorze testes abrem a tela de revisão no Chrome, sem mostrar janela, e percorrem o caminho de quem revisa. Para rodar só eles, use `-m navegador`. Sem o Docker:
 
 ```powershell
 uv run pytest -m "not integracao"
@@ -189,7 +201,7 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 - Não consulta processos judiciais. O score declara essa dimensão como ausente.
 - Sanções no CEIS e no CNEP só são consultadas com a chave do Portal da Transparência, e só para CNPJ.
 - CPF tem só o dígito verificador conferido, porque não há fonte pública que o confirme.
-- Não lê PDF digitalizado (sem OCR). Ele termina em erro, antes de gastar com o modelo.
+- PDF digitalizado só é lido com o Tesseract instalado. Sem ele, termina em erro, antes de gastar com o modelo.
 - Só NDA, e nenhum alerta é enviado: eles ficam gravados.
 - Na revisão, só o documento da parte pode ser corrigido; nome e papel, não.
 
@@ -215,6 +227,7 @@ Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informa�
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
 - **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
+- **O OCR não foi testado em papel de verdade.** As digitalizações dos testes são simuladas, e falta medir se o modelo lê bem essas imagens. Quadros perdem linhas, e página deitada não é corrigida.
 - **Só o mesmo arquivo é reconhecido.** O mesmo contrato salvo ou digitalizado de novo é analisado e pago outra vez.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.
