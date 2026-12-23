@@ -544,7 +544,7 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
 5. **A consulta de um contrato expurgado devolve listas vazias** e o último score.
 6. **Limitações conhecidas:** cópias antigas da DEK sobrevivem em backup, no WAL e em linhas
    mortas do Postgres até o `VACUUM`, e só servem junto com a KEK; `retencao_ate` não dispara
-   nada; o que foi enviado ao provedor de LLM segue a retenção dele.
+   nada (revisto em D43); o que foi enviado ao provedor de LLM segue a retenção dele.
 
 **D31 — Decisões da Tarefa 12 (2026-12-19).**
 
@@ -796,6 +796,22 @@ código de conexão.
    arquivo que já tinha gravado no blob e recebe a análise do outro.
 6. **Contratos antigos ficam sem marca.** Para marcá-los seria preciso decifrar cada PDF; o primeiro
    reenvio de um deles ainda gera uma análise nova.
+
+**D43 — Prazo de retenção com expurgo confirmado (2026-12-23).** Até aqui, `retencao_ate` existia no
+banco e nenhum código a preenchia.
+
+1. **O prazo é opcional, em `RETENCAO_DIAS`, contado do envio.** Não há padrão: por quanto tempo
+   guardar depende da finalidade, e quem opera decide. Vazio, o contrato fica sem prazo.
+2. **A data é gravada em cada contrato.** Mudar a configuração não encurta nem estende o prazo de
+   quem já foi enviado. Contratos anteriores a esta decisão ficam sem prazo.
+3. **`retencao_ate` é o último dia de guarda.** O contrato vence no dia seguinte, no horário de
+   Brasília.
+4. **Vencer não apaga nada sozinho.** `python -m capivara.retencao` lista os vencidos, em qualquer
+   estado, e só expurga depois que alguém digita "apagar". Sem terminal, não apaga. O expurgo não
+   tem volta, e um prazo digitado errado não deve destruir contratos de madrugada.
+5. **O custo:** se ninguém rodar o comando, o contrato vencido continua guardado.
+6. **Se um arquivo não puder ser apagado, os outros seguem.** O contrato já está ilegível e sai da
+   lista; o comando mostra o id para repetir pelo `DELETE`.
 
 ## 10. Modelo de dados da fatia
 

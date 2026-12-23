@@ -69,7 +69,7 @@ Outras decisões:
 
 **Apagar a linha não é mais simples?** É, e some também a prova de que o contrato existiu, foi analisado e foi apagado. Manter o registro vazio permite responder a essa pergunta.
 
-**Por quanto tempo guardar?** Enquanto houver finalidade (arts. 15 e 16). A coluna `retencao_ate` existe, mas nada apaga sozinho nesta fase: o expurgo é sempre um pedido.
+**Por quanto tempo guardar?** Enquanto houver finalidade (arts. 15 e 16). O prazo vem de `RETENCAO_DIAS` e é gravado em cada contrato no envio. Vencer não apaga sozinho: `src/capivara/retencao.py` lista os vencidos e pede confirmação, porque o expurgo não tem volta (D43).
 
 ## Armadilhas do dia a dia
 
