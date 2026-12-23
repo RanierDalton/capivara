@@ -841,9 +841,13 @@ depois de um teste.
    segue como antes. `TESSERACT_CMD` errado falha na subida.
 8. **Imagem e texto passam por pipe**, sem arquivo temporário: em disco, o contrato ficaria legível
    fora da cifra. O PDFium não aceita duas threads, então há uma trava em volta dele.
-9. **O que não foi verificado:** papel de verdade, com carimbo, dobra ou foto de celular, e a leitura
-   dessas imagens pelo modelo. Página deitada ou de cabeça para baixo não é corrigida, e quadros
-   perdem linhas no OCR.
+9. **O modelo leu bem as imagens (2026-12-23).** Foram 3 chamadas ao `gemini-helium`, US$ 0,106 no
+   total, com o `nda_completo` nas três qualidades do item 2. Nenhum valor, parte ou cláusula errado,
+   e as 19 citações de cada resposta estavam no original. O OCR confirmou 19, 19 e 18: na ruim, leu
+   "sigiloso," por "sigiloso.". É um NDA curto, chamado uma vez por qualidade, e não uma taxa de acerto.
+10. **O que não foi verificado:** papel de verdade, com carimbo, dobra ou foto de celular, e a leitura
+    pelo modelo de quadros e colunas digitalizados. Página deitada ou de cabeça para baixo não é
+    corrigida, e quadros perdem linhas no OCR.
 
 ## 10. Modelo de dados da fatia
 
