@@ -12,7 +12,8 @@ from sqlalchemy.orm import Session
 
 from capivara.adapters.extrator import verificar_limites
 from capivara.api.esquemas import (
-    ContratoRecebido, ContratoResumo, ContratoSaida, RevisaoEntrada, ScoreSaida, montar_contrato,
+    ContratoRecebido, ContratoResumo, ContratoSaida, ReconsultaSaida, RevisaoEntrada, ScoreSaida,
+    montar_contrato,
 )
 from capivara.adapters.blob import BlobNaoEncontrado
 from capivara.crypto.envelope import decifrar, desembrulhar
@@ -25,7 +26,7 @@ from capivara.servicos.expurgo import ArquivoNaoApagado, expurgar
 from capivara.servicos.pipeline import Deps, JaRecebido, processar, receber
 from capivara.servicos.revisao import (
     ContratoInexistente, ContratoNaoRevisavel, ItemInvalido, RevisaoIncompleta,
-    partes_com_consultas, revisar,
+    partes_com_consultas, reconsultar, revisar,
 )
 from capivara.servicos.texto import PdfInvalido
 
@@ -182,6 +183,18 @@ def revisar_contrato(contrato_id: UUID, entrada: RevisaoEntrada, deps: DepsDaApp
                    "pendentes": [asdict(p) | {"objeto_id": str(p.objeto_id)} for p in erro.pendentes]}
         raise HTTPException(422, detalhe) from None
     return consultar_contrato(contrato_id, deps)
+
+
+@rotas.post("/contratos/{contrato_id}/consultas")
+def consultar_fontes_de_novo(contrato_id: UUID, deps: DepsDaApp) -> ReconsultaSaida:
+    """Refaz as consultas de cadastro e sanções e recalcula o score. Não chama o modelo."""
+    try:
+        sem_resposta = reconsultar(contrato_id, deps)
+    except ContratoInexistente:
+        raise HTTPException(404, "contrato não encontrado") from None
+    except ContratoNaoRevisavel as erro:
+        raise HTTPException(409, str(erro)) from None
+    return ReconsultaSaida(sem_resposta=sem_resposta, contrato=consultar_contrato(contrato_id, deps))
 
 
 @rotas.delete("/contratos/{contrato_id}", status_code=204)

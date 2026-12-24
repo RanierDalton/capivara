@@ -46,6 +46,8 @@ const SITUACOES = {
 };
 const ALERTAS = { vigencia_fim: "Fim da vigência", janela_denuncia: "Último dia para encerrar" };
 
+const FONTES = { cadastro: "cadastro da Receita", sancoes: "sanções" };
+
 const INDETERMINADO = "indeterminado"; // como a API escreve; é diferente de null, "não consta"
 const SEM_FIM = "Por tempo indeterminado";
 
@@ -280,7 +282,7 @@ async function telaDoContrato(id, minha, riscoAntes) {
   tela.replaceChildren(el("div", { class: "revisao" }, papel,
     el("section", { class: "lado", "aria-label": "Revisão" },
       el("div", { class: "rolagem" },
-        resumo(c, riscoAntes),
+        resumo(c, riscoAntes, minha),
         obrigatorios.length > 0 && el("div", { class: "grupo" },
           el("h2", {}, "Precisa da sua decisão"), cartoes(obrigatorios)),
         el("div", { class: "grupo" },
@@ -292,7 +294,7 @@ async function telaDoContrato(id, minha, riscoAntes) {
   atualizar();
 }
 
-function resumo(c, riscoAntes) {
+function resumo(c, riscoAntes, minha) {
   const s = c.score;
   const fator = (p) => {
     // O score guarda o nome interno da cláusula: "foro ambígua".
@@ -326,6 +328,9 @@ function resumo(c, riscoAntes) {
       + "não puderam ser conferidas: compare com o PDF."),
     c.partes.filter(emVigor).map((p) => el("p", { class: "ruim" },
       `${p.nome || "Uma das partes"} tem sanção em vigor no CEIS ou no CNEP. Veja em Partes.`)),
+    c.partes.some((p) => p.documento && p.documento.length === 14) && el("p", {},
+      el("button", { onclick: (evento) => consultarDeNovo(c, evento.target, minha) },
+        "Consultar cadastro e sanções de novo")),
     el("details", {}, el("summary", {}, "Como a nota foi calculada"),
       s.penalidades.length
         ? el("ul", { class: "pontos" }, s.penalidades.map((p) => el("li", {},
@@ -513,6 +518,27 @@ function cartao(item, irPara, atualizar) {
 
   desenhar(false);
   return caixa;
+}
+
+async function consultarDeNovo(c, botao, minha) {
+  botao.disabled = true;
+  botao.textContent = "Consultando…";
+  try {
+    const { sem_resposta: semResposta, contrato } = await pedir(`/contratos/${c.id}/consultas`,
+      { method: "POST" });
+    if (minha !== visita) return;
+    const [antes, depois] = [c.score.risco_composto, contrato.score.risco_composto];
+    const risco = antes === depois ? "O risco não mudou."
+      : `O risco foi de ${numero.format(antes)} para ${numero.format(depois)}.`;
+    avisar(semResposta.length
+      ? `Sem resposta completa de: ${semResposta.map((f) => FONTES[f]).join(" e ")}. ${risco}`
+      : `Consulta refeita. ${risco}`);
+    abrir(telaDoContrato(c.id, minha)); // as decisões ainda não enviadas continuam na tela
+  } catch (erro) {
+    avisar(erro.message);
+    botao.disabled = false;
+    botao.textContent = "Consultar cadastro e sanções de novo";
+  }
 }
 
 async function enviarRevisao(c, botao, minha) {

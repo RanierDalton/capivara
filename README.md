@@ -121,6 +121,7 @@ A resposta traz o `id` na hora, e a análise leva de 15 a 60 segundos.
 | `GET /contratos/{id}` | extração, validações, score e alertas |
 | `GET /contratos/{id}/score` | só o score, com cada penalidade |
 | `POST /contratos/{id}/revisao` | confirma ou corrige; exige todo item com `pendencia`, como vigência, multa e cláusula ambígua |
+| `POST /contratos/{id}/consultas` | consulta de novo cadastro e sanções e recalcula o score, sem chamar o modelo |
 | `DELETE /contratos/{id}` | torna o contrato ilegível de forma definitiva |
 | `GET /healthz` | verifica a API e o banco |
 
@@ -230,7 +231,7 @@ Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informa�
 - **Só o mesmo arquivo é reconhecido.** O mesmo contrato salvo ou digitalizado de novo é analisado e pago outra vez.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.
-- **Sanção não é consultada de novo sozinha.** A revisão reusa a consulta da análise, e só um CNPJ corrigido volta ao Portal.
+- **Cadastro e sanções só são consultados de novo a pedido,** pelo botão da tela. Nada avisa se uma empresa ficar irregular ou for sancionada depois.
 - **Sem login.** Mantenha em `127.0.0.1`. Toda revisão sai em nome de um usuário fixo.
 - **A tela só é testada no Chrome.** Firefox, Safari e celular não têm teste, nem a aparência da página.
 - **Um processo só.** A análise roda dentro da API: se ela cair no meio, o contrato vira `erro` e precisa ser reenviado.

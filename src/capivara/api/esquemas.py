@@ -13,7 +13,7 @@ from capivara.db.models import (
     Alerta, AnaliseClausula, CampoExtraido, ConsultaDeSancoes, Contrato, Parte, ScoreRisco,
     ValidacaoCadastral,
 )
-from capivara.servicos.revisao import ItemRevisao, Motivo, pendencia, valor_vigente
+from capivara.servicos.revisao import Fonte, ItemRevisao, Motivo, pendencia, valor_vigente
 from capivara.servicos.sancoes import da_linha, dia_da_consulta, vigente
 
 AVISO = (
@@ -177,6 +177,11 @@ class ContratoSaida(BaseModel):
     clausulas: list[ClausulaSaida]
     score: ScoreSaida | None
     alertas: list[AlertaSaida]
+
+
+class ReconsultaSaida(BaseModel):
+    sem_resposta: list[Fonte]  # nelas, uma resposta anterior continua valendo
+    contrato: ContratoSaida
 
 
 def montar_contrato(
