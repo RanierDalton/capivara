@@ -842,6 +842,9 @@ depois de um teste.
 7. **O OCR é opcional.** Sem o Tesseract, o PDF digitalizado termina em erro, com o motivo, e o misto
    segue: `paginas_nao_lidas` guarda as páginas sem leitura, e a tela avisa que as citações delas não
    puderam ser conferidas (2026-12-24). `TESSERACT_CMD` errado falha na subida.
+   Página em que o OCR leu menos de 20 caracteres também entra em `paginas_nao_lidas`: antes, ela
+   aparecia como "lida por OCR". No teste, folha ilegível, em branco ou só com assinatura deu 0, e a
+   última página do NDA, que só tem a data, deu 35. Não pega lixo volumoso: página invertida deu 1.778.
 8. **Imagem e texto passam por pipe**, sem arquivo temporário: em disco, o contrato ficaria legível
    fora da cifra. O PDFium não aceita duas threads, então há uma trava em volta dele.
 9. **O modelo leu bem as imagens (2026-12-23).** Foram 3 chamadas ao `gemini-helium`, US$ 0,106 no

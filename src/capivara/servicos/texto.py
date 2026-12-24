@@ -10,6 +10,7 @@ from pypdf.errors import PyPdfError
 from capivara.adapters.ocr import LeitorOcr
 
 MINIMO_DE_CARACTERES = 200
+MINIMO_LIDO_PELO_OCR = 20  # ilegível ou em branco dá 0; a última página, só com a data, deu 35
 
 _EQUIVALENTES = str.maketrans(
     {"“": '"', "”": '"', "„": '"', "‘": "'", "’": "'", "–": "-", "—": "-", "‑": "-", "−": "-",
@@ -30,12 +31,12 @@ class SemCamadaDeTexto(Exception):
     """PDF só com imagem, sem OCR instalado ou que o OCR não conseguiu ler."""
 
 
-def _tem_pouco_texto(texto: str) -> bool:
-    return len("".join(texto.split())) < MINIMO_DE_CARACTERES
+def _tem_pouco_texto(texto: str, minimo: int = MINIMO_DE_CARACTERES) -> bool:
+    return len("".join(texto.split())) < minimo
 
 
 def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int], list[int]]:
-    """O texto, as páginas lidas por OCR e as que ficaram sem ler (a primeira é 1) (D44)."""
+    """O texto, as páginas lidas por OCR e as sem leitura, ou quase (a primeira é 1) (D44)."""
     try:
         folhas = PdfReader(BytesIO(pdf)).pages
         textos = [folha.extract_text() for folha in folhas]
@@ -46,17 +47,19 @@ def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int], list[i
         ]
     except PyPdfError as erro:
         raise PdfInvalido("não foi possível ler o PDF") from erro
-    if ocr and digitalizadas:
-        for i, lido in zip(digitalizadas, ocr.ler(pdf, digitalizadas), strict=True):
-            textos[i] += "\n" + lido
+    lidas, nao_lidas = [], []
+    # Sem OCR, nenhuma página devolve texto.
+    leituras = ocr.ler(pdf, digitalizadas) if ocr and digitalizadas else [""] * len(digitalizadas)
+    for i, lido in zip(digitalizadas, leituras, strict=True):
+        textos[i] += "\n" + lido
+        (nao_lidas if _tem_pouco_texto(lido, MINIMO_LIDO_PELO_OCR) else lidas).append(i + 1)
     texto = "\n".join(textos)
     if _tem_pouco_texto(texto):
         raise SemCamadaDeTexto(
             "o PDF parece digitalizado, e o OCR não conseguiu ler texto suficiente" if ocr else
             "o PDF parece digitalizado, e o OCR não está instalado"
         )
-    paginas = [i + 1 for i in digitalizadas]
-    return (texto, paginas, []) if ocr else (texto, [], paginas)
+    return texto, lidas, nao_lidas
 
 
 def extrair_texto(pdf: bytes) -> str:

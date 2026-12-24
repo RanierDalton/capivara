@@ -304,8 +304,9 @@ def test_consultar_de_novo_mostra_o_resultado_e_guarda_as_decisoes(em_revisao):
 
 
 @pytest.mark.parametrize("ocr, aviso", [
-    (FakeOcr("texto lido"), "Páginas digitalizadas, lidas por OCR: 2."),
-    (None, "Páginas digitalizadas, sem OCR: 2."),
+    (FakeOcr("texto lido " * 30), "Páginas digitalizadas, lidas por OCR: 2."),
+    (FakeOcr("borrão"), "Páginas digitalizadas, sem leitura: 2."),
+    (None, "Páginas digitalizadas, sem leitura: 2."),
 ])
 def test_contrato_digitalizado_avisa_se_foi_lido_por_ocr(abrir, ocr, aviso):
     t = abrir()

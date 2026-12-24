@@ -324,8 +324,8 @@ function resumo(c, riscoAntes, minha) {
       `Páginas digitalizadas, lidas por OCR: ${c.paginas_ocr.join(", ")}. O OCR pode errar letras e `
       + "números: confira os valores no PDF."),
     c.paginas_nao_lidas.length > 0 && el("p", { class: "ruim" },
-      `Páginas digitalizadas, sem OCR: ${c.paginas_nao_lidas.join(", ")}. As citações dessas páginas `
-      + "não puderam ser conferidas: compare com o PDF."),
+      `Páginas digitalizadas, sem leitura: ${c.paginas_nao_lidas.join(", ")}. O OCR não está instalado `
+      + "ou leu pouco ou nada nelas. As citações dessas páginas não puderam ser conferidas: compare com o PDF."),
     c.partes.filter(emVigor).map((p) => el("p", { class: "ruim" },
       `${p.nome || "Uma das partes"} tem sanção em vigor no CEIS ou no CNEP. Veja em Partes.`)),
     c.partes.some((p) => p.documento && p.documento.length === 14) && el("p", {},
