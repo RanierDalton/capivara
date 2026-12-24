@@ -320,6 +320,9 @@ function resumo(c, riscoAntes) {
     c.paginas_ocr.length > 0 && el("p", { class: "ruim" },
       `Páginas digitalizadas, lidas por OCR: ${c.paginas_ocr.join(", ")}. O OCR pode errar letras e `
       + "números: confira os valores no PDF."),
+    c.paginas_nao_lidas.length > 0 && el("p", { class: "ruim" },
+      `Páginas digitalizadas, sem OCR: ${c.paginas_nao_lidas.join(", ")}. As citações dessas páginas `
+      + "não puderam ser conferidas: compare com o PDF."),
     c.partes.filter(emVigor).map((p) => el("p", { class: "ruim" },
       `${p.nome || "Uma das partes"} tem sanção em vigor no CEIS ou no CNEP. Veja em Partes.`)),
     el("details", {}, el("summary", {}, "Como a nota foi calculada"),

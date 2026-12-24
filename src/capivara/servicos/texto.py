@@ -34,8 +34,8 @@ def _tem_pouco_texto(texto: str) -> bool:
     return len("".join(texto.split())) < MINIMO_DE_CARACTERES
 
 
-def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int]]:
-    """O texto e as páginas (a primeira é 1) que precisaram de OCR (D44)."""
+def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int], list[int]]:
+    """O texto, as páginas lidas por OCR e as que ficaram sem ler (a primeira é 1) (D44)."""
     try:
         folhas = PdfReader(BytesIO(pdf)).pages
         textos = [folha.extract_text() for folha in folhas]
@@ -43,7 +43,7 @@ def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int]]:
         # eletrônica, e por isso ele fica, junto com o que o OCR ler.
         digitalizadas = [
             i for i, folha in enumerate(folhas) if _tem_pouco_texto(textos[i]) and len(folha.images)
-        ] if ocr else []
+        ]
     except PyPdfError as erro:
         raise PdfInvalido("não foi possível ler o PDF") from erro
     if ocr and digitalizadas:
@@ -55,7 +55,8 @@ def ler_texto(pdf: bytes, ocr: LeitorOcr | None) -> tuple[str, list[int]]:
             "o PDF parece digitalizado, e o OCR não conseguiu ler texto suficiente" if ocr else
             "o PDF parece digitalizado, e o OCR não está instalado"
         )
-    return texto, [i + 1 for i in digitalizadas]
+    paginas = [i + 1 for i in digitalizadas]
+    return (texto, paginas, []) if ocr else (texto, [], paginas)
 
 
 def extrair_texto(pdf: bytes) -> str:

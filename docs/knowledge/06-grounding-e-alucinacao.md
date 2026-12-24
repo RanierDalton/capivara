@@ -23,7 +23,7 @@ O modelo lê um NDA e responde "multa de R$ 90.000,00". O contrato diz R$ 50.000
 
 Cada item extraído traz um `trecho_fonte`. O `pypdf` lê o mesmo PDF por um caminho independente do modelo, e `verificar_ancoragem` (`src/capivara/servicos/ancoragem.py:16`) procura o trecho nesse texto.
 
-**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:72`) desfaz isso dos dois lados. Números e palavras ficam intactos.
+**Normalizar a forma, nunca o conteúdo.** O texto de um PDF vem com quebras de linha, hifenização e aspas curvas. `normalizar` (`src/capivara/servicos/texto.py:73`) desfaz isso dos dois lados. Números e palavras ficam intactos.
 
 **Bordas protegidas.** Uma busca simples diria que "R$ 5.000" está em "R$ 5.000.000,00". Está mesmo, como sequência de caracteres, e é o erro que mais custaria. O trecho não pode começar nem terminar no meio de uma palavra ou número:
 
