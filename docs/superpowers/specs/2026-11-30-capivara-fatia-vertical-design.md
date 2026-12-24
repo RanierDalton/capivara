@@ -138,6 +138,7 @@ BackgroundTask: pipeline
 GET /contratos/{id}        -> contrato + extração + validações + score + alertas
 GET /contratos/{id}/score  -> score com breakdown completo
 POST /contratos/{id}/revisao -> confirma ou corrige campos/cláusulas (D14)
+POST /contratos/{id}/consultas -> refaz cadastro e sanções e recalcula o score (D46)
 DELETE /contratos/{id}      -> expurga: apaga blob, destrói DEK (D15)
 GET /contratos              -> lista, sem decifrar nada (D34)
 GET /contratos/{id}/arquivo -> PDF original, decifrado em memória (D34)
@@ -862,6 +863,18 @@ depois de um teste.
    papel só deixam linha quando mudam.
 4. **Nome de pessoa física continua cifrado**, e CPF digitado no nome entra na trilha mascarado.
 5. **Trocar o documento depois mantém o nome corrigido.** Antes, o nome voltaria ao da extração.
+
+**D46 — Cadastro e sanções podem ser consultados de novo (2026-12-24).** Se a BrasilAPI estivesse fora
+do ar na hora da análise, a penalidade de D9 ficava para sempre. A única saída era redigitar o mesmo CNPJ.
+
+1. **`POST /contratos/{id}/consultas`** refaz as consultas de todas as partes com CNPJ válido e grava um
+   score novo. Não chama o modelo, e não muda status, valores, alertas nem pendências da revisão.
+2. **É uma pessoa que pede.** A revisão continua sem voltar à rede (D29.6): assim, cada score novo tem
+   uma só causa, a correção de alguém ou uma mudança na fonte.
+3. **Falha não apaga resposta.** Uma falha só é gravada se não havia nada antes, ou se o que havia
+   também era falha sem nenhum registro. A API diz em `sem_resposta` quais fontes falharam.
+4. **Vale o cache de 24h.** Se a resposta é a mesma já gravada, nada é escrito, nem score.
+5. **Uma correção feita durante a consulta prevalece:** a resposta do CNPJ antigo é descartada.
 
 ## 10. Modelo de dados da fatia
 

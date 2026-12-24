@@ -15,7 +15,7 @@ from capivara.db.models import Alerta, AnaliseClausula, CampoExtraido, Parte, Re
 from capivara.db.semente import REVISOR_PADRAO
 from capivara.servicos.pipeline import receber
 from capivara.servicos.revisao import (
-    ContratoNaoRevisavel, ItemInvalido, ItemRevisao, RevisaoIncompleta, revisar,
+    ContratoNaoRevisavel, ItemInvalido, ItemRevisao, RevisaoIncompleta, reconsultar, revisar,
 )
 from tests.fakes import FakeCadastral, FakeSancoes, deps_de_teste, sancao
 from tests.fixtures import extracoes
@@ -382,6 +382,104 @@ def test_confirmar_tudo_repete_o_score_com_sancoes(deps):
     revisar_tudo(deps, cid)
     antes, depois = scores(deps, cid)
     assert antes.score_sancoes == 85 and depois.breakdown == antes.breakdown
+
+
+# --- consultar de novo (D46) ---
+
+
+def partes_na_api(deps, cid) -> list[dict]:
+    with cliente_de(deps) as c:
+        return c.get(f"/contratos/{cid}").json()["partes"]
+
+
+def test_reconsulta_substitui_a_falha_e_so_mexe_no_score(deps):
+    fora_do_ar = replace(deps, cadastro=FakeCadastral(None), sancoes=FakeSancoes(falha="CEIS: erro"))
+    cid = analisar(fora_do_ar)
+    deps = replace(deps, sancoes=FakeSancoes({BETA: [sancao()]}))
+    with cliente_de(deps) as c:
+        antes = c.get(f"/contratos/{cid}").json()
+        r = c.post(f"/contratos/{cid}/consultas")
+    assert r.status_code == 200 and r.json()["sem_resposta"] == []
+    depois = r.json()["contrato"]
+    assert [p["validacao"]["situacao"] for p in antes["partes"]] == ["indeterminada"] * 2
+    assert [p["validacao"]["situacao"] for p in depois["partes"]] == ["ativa"] * 2
+    assert [len(p["sancoes"]["registros"]) for p in depois["partes"]] == [0, 1]
+    for igual in ("status", "campos", "clausulas", "alertas"):
+        assert depois[igual] == antes[igual]
+    assert len(scores(deps, cid)) == 2 and ler(deps, Revisao, cid) == []
+    assert deps.extrator.chamadas == 1  # só a da análise: o modelo não é pago de novo
+
+
+def test_falha_nova_nao_apaga_a_resposta_que_ja_existia(deps):
+    deps = replace(deps, sancoes=FakeSancoes({BETA: [sancao()]}, falha="CNEP: erro"))
+    cid = analisar(deps)
+    antes = partes_na_api(deps, cid)
+    fora_do_ar = replace(deps, cadastro=FakeCadastral(None), sancoes=FakeSancoes(falha="CEIS: erro"))
+    assert reconsultar(cid, fora_do_ar) == ["cadastro", "sancoes"]
+    # A Beta tinha uma sanção achada; a Acme só tinha uma falha, que a falha nova substitui.
+    depois = partes_na_api(deps, cid)
+    assert [p["validacao"] for p in depois] == [p["validacao"] for p in antes]
+    assert depois[1]["sancoes"] == antes[1]["sancoes"]
+    assert depois[0]["sancoes"]["falha"] == "CEIS: erro"
+
+
+def test_resposta_repetida_do_cache_nao_gera_score_novo(deps):
+    deps = replace(deps, sancoes=FakeSancoes())
+    cid = analisar(deps)
+    assert reconsultar(cid, deps) == [] and len(scores(deps, cid)) == 1
+    mais_novo = replace(deps.cadastro._cnpj, situacao="irregular",
+                        consultado_em=datetime(2026, 12, 20, tzinfo=UTC))
+    reconsultar(cid, replace(deps, cadastro=FakeCadastral(mais_novo)))
+    assert [s.score_cadastral for s in scores(deps, cid)][-1] == 100
+
+
+def test_reconsulta_usa_o_documento_e_o_nome_corrigidos(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    revisar_parte(deps, cid, veredito="corrigido", valor_novo=BETA, nome="ACME TECNOLOGIA LTDA")
+    mais_novo = replace(deps.cadastro._cnpj, consultado_em=datetime(2026, 12, 20, tzinfo=UTC))
+    deps = replace(deps, cadastro=FakeCadastral(mais_novo), sancoes=FakeSancoes())
+    reconsultar(cid, deps)
+    assert BETA in deps.cadastro.consultas and BB not in deps.cadastro.consultas
+    assert partes_na_api(deps, cid)[1]["validacao"]["detalhes"]["divergencias"] == []
+    assert contrato(deps, cid).status == "concluido"
+    # Sem consulta antes, porque não havia chave: agora há.
+    assert sorted(deps.sancoes.consultas) == sorted(p["documento"] for p in partes_na_api(deps, cid))
+
+
+@pytest.mark.parametrize("correcao", [{"valor_novo": BETA}, {"nome": "ACME TECNOLOGIA LTDA"}])
+def test_correcao_feita_durante_a_consulta_prevalece(abrir_sessao, correcao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+
+    class CorrigeNoMeio(FakeSancoes):
+        def consultar(self, cnpj):
+            if cnpj == BB:
+                revisar_parte(deps, cid, veredito="corrigido", **correcao)
+            return super().consultar(cnpj)
+
+    mais_novo = replace(deps.cadastro._cnpj, situacao="irregular",
+                        consultado_em=datetime(2026, 12, 20, tzinfo=UTC))
+    reconsultar(cid, replace(deps, cadastro=FakeCadastral(mais_novo),
+                             sancoes=CorrigeNoMeio({BB: [sancao(BB)]})))
+    segunda = partes_na_api(deps, cid)[1]
+    if "nome" in correcao:
+        assert segunda["validacao"]["detalhes"]["divergencias"] == []
+        assert segunda["validacao"]["situacao"] == "irregular"
+    else:  # a resposta era do CNPJ antigo
+        assert (segunda["validacao"]["situacao"], segunda["sancoes"]) == ("ativa", None)
+
+
+def test_cpf_nao_e_consultado_de_novo(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao, "12345678909")
+    deps = replace(deps, cadastro=FakeCadastral(None), sancoes=FakeSancoes())
+    reconsultar(cid, deps)
+    assert len(deps.cadastro.consultas) == len(deps.sancoes.consultas) == 1
+
+
+def test_rota_de_reconsulta_recusa_contrato_sem_analise(deps):
+    with cliente_de(deps) as c:
+        local = enviar(c, ndas.pdf_escaneado_sem_texto()).headers["location"]
+        assert c.post(f"{local}/consultas").status_code == 409
+        assert c.post(f"/contratos/{uuid4()}/consultas").status_code == 404
 
 
 # --- entradas recusadas ---

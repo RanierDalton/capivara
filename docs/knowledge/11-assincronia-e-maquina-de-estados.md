@@ -23,7 +23,7 @@ Qualquer estado pode passar para `expurgado`, e de lá não se volta.
 
 ## Como foi aplicado aqui
 
-**Conferir antes de gravar** (`src/capivara/api/rotas.py:55`). Assinatura `%PDF-`, tamanho e número de páginas são checados antes de gerar chave, gravar linha ou subir arquivo. Arquivo recusado não deixa rastro.
+**Conferir antes de gravar** (`src/capivara/api/rotas.py:56`). Assinatura `%PDF-`, tamanho e número de páginas são checados antes de gerar chave, gravar linha ou subir arquivo. Arquivo recusado não deixa rastro.
 
 **Texto antes do modelo** (`src/capivara/servicos/pipeline.py:201`). Um PDF que nem o OCR consegue ler falha na leitura local, de graça. Se o modelo viesse antes, cada um custaria alguns centavos de dólar para terminar no mesmo erro.
 

@@ -40,6 +40,7 @@ CAMPOS_CRITICOS = frozenset({
 })
 Motivo = Literal["critico", "nao_ancorado", "diverge", "ambigua"]
 Presenca = Literal["presente", "ausente", "ambigua"]
+Fonte = Literal["cadastro", "sancoes"]
 TipoObjeto = Literal["campo", "clausula", "parte"]
 Objeto = CampoExtraido | AnaliseClausula | Parte
 Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
@@ -126,12 +127,7 @@ def revisar(
     """Aplica os vereditos, recalcula score e alertas e conclui. Ou faz tudo, ou nada."""
     partes_novas = _consultar_partes(contrato_id, itens, deps)
     with deps.abrir_sessao() as s, s.begin():
-        # Trava a linha: duas revisões ao mesmo tempo misturariam o "antes" uma da outra.
-        contrato = s.get(Contrato, contrato_id, with_for_update=True)
-        if contrato is None:
-            raise ContratoInexistente
-        if contrato.status not in ("aguardando_revisao", "concluido"):
-            raise ContratoNaoRevisavel(f"contrato não pode ser revisado ({contrato.status})")
+        contrato = _travar(s, contrato_id)
         dek = desembrulhar(contrato.dek_embrulhada, deps.chaves)
         campos = _do_contrato(s, CampoExtraido, contrato_id)
         clausulas = _do_contrato(s, AnaliseClausula, contrato_id)
@@ -147,10 +143,7 @@ def revisar(
         if pendentes:
             raise RevisaoIncompleta(pendentes)
 
-        vigentes = [
-            CampoExtraidoLLM(campo=c.campo, valor=_valor(c, dek), trecho_fonte=None, pagina=None)
-            for c in campos
-        ]
+        vigentes = _vigentes(campos, dek)
         score = _recalcular(s, contrato_id, vigentes, clausulas, deps)
         s.execute(sa.delete(Alerta).where(Alerta.contrato_id == contrato_id))
         s.add_all(
@@ -159,6 +152,76 @@ def revisar(
         )
         contrato.status = "concluido"
     return score
+
+
+def reconsultar(contrato_id: UUID, deps: Deps) -> list[Fonte]:
+    """Consulta de novo o cadastro e as sanções de cada CNPJ. Devolve as fontes sem resposta.
+
+    Só mexe no que veio de fora: status, valores e pendências da revisão ficam como estão (D46).
+    """
+    with deps.abrir_sessao() as s:
+        contrato = _travar(s, contrato_id)
+        dek = desembrulhar(contrato.dek_embrulhada, deps.chaves)
+        # O CEP só existe na extração original; nome e documento podem ter sido corrigidos.
+        original = ExtracaoNDA.model_validate_json(decifrar_texto(contrato.payload_llm, dek))
+        partes = {
+            p.id: original.partes[p.ordem].model_copy(update={
+                "documento": p.cnpj, "tipo_pessoa": p.tipo_pessoa,
+                "nome_razao_social": _nome_da_parte(p, dek)})
+            for p in _do_contrato(s, Parte, contrato_id) if p.cnpj and cnpj_valido(p.cnpj)
+        }
+    # Fora da transação, porque vai à rede.
+    respostas = {id_: (p.documento, validar_parte(p, deps.cadastro),
+                       consultar_sancoes(p, deps.sancoes)) for id_, p in partes.items()}
+
+    sem_resposta: set[Fonte] = set()
+    with deps.abrir_sessao() as s, s.begin():
+        _travar(s, contrato_id)
+        novas = []
+        for parte, v_antes, c_antes in partes_com_consultas(s, contrato_id):
+            cnpj, v, c = respostas.get(parte.id, (None, None, None))
+            if cnpj is None or cnpj != parte.cnpj:  # corrigido durante a consulta
+                continue
+            falhou = "erro" in v.resultado_bruto
+            if falhou:
+                sem_resposta.add("cadastro")
+            if v_antes is None or "erro" in v_antes.resultado_bruto or (
+                not falhou and v.data_consulta > v_antes.data_consulta
+            ):
+                novas.append(linha_de_validacao(
+                    parte.id, com_outro_nome(v, _nome_da_parte(parte, dek))))
+            if c is None:
+                continue
+            if c[1].falha:
+                sem_resposta.add("sancoes")
+            # Resposta parcial que achou sanção também vale mais que uma falha nova.
+            if c_antes is None or (c_antes.falha and not c_antes.registros) or (
+                not c[1].falha and c[1].consultado_em > c_antes.data_consulta
+            ):
+                novas.append(para_linha(parte.id, *c))
+        if novas:
+            s.add_all(novas)
+            s.flush()
+            _recalcular(s, contrato_id, _vigentes(_do_contrato(s, CampoExtraido, contrato_id), dek),
+                        _do_contrato(s, AnaliseClausula, contrato_id), deps)
+    return sorted(sem_resposta)
+
+
+def _travar(s: Session, contrato_id: UUID) -> Contrato:
+    """Trava a linha: duas revisões ao mesmo tempo misturariam o "antes" uma da outra."""
+    contrato = s.get(Contrato, contrato_id, with_for_update=True)
+    if contrato is None:
+        raise ContratoInexistente
+    if contrato.status not in ("aguardando_revisao", "concluido"):
+        raise ContratoNaoRevisavel(f"contrato não pode ser revisado ({contrato.status})")
+    return contrato
+
+
+def _vigentes(campos: Sequence[CampoExtraido], dek: bytes) -> list[CampoExtraidoLLM]:
+    return [
+        CampoExtraidoLLM(campo=c.campo, valor=_valor(c, dek), trecho_fonte=None, pagina=None)
+        for c in campos
+    ]
 
 
 PartesNovas = dict[
@@ -358,7 +421,7 @@ def partes_com_consultas(
 
 
 def _validacao(v: ValidacaoCadastral) -> ResultadoValidacao:
-    """Reusa a consulta gravada: só documento corrigido volta à rede."""
+    """Reusa a consulta gravada: na revisão, só documento corrigido volta à rede."""
     return ResultadoValidacao(
         fonte=v.fonte, situacao=v.situacao,
         # O banco devolve no fuso da sessão, e o horário aparece no breakdown.

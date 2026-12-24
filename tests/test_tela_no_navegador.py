@@ -289,6 +289,20 @@ def test_consulta_de_sancoes_incompleta_nao_parece_limpa(em_revisao):
     expect(acme).not_to_contain_text("Nenhuma sanção")
 
 
+def test_consultar_de_novo_mostra_o_resultado_e_guarda_as_decisoes(em_revisao):
+    sancoes = FakeSancoes(falha="CEIS: tempo esgotado")
+    p = em_revisao(sancoes=sancoes).pagina
+    multa = item(p, "Multa")
+    clicar(multa, "Confirmar")
+    clicar(p, "Consultar cadastro e sanções de novo")
+    expect(p.get_by_text("Sem resposta completa de: sanções.")).to_be_visible()
+    sancoes._falha, sancoes._registros = None, {"99777555000101": [sancao()]}
+    clicar(p, "Consultar cadastro e sanções de novo")
+    expect(p.get_by_text("Consulta refeita. O risco foi de")).to_be_visible()
+    expect(p.get_by_text("BETA SERVIÇOS S.A. tem sanção em vigor")).to_be_visible()
+    expect(multa.get_by_text("Confirmado", exact=True)).to_be_visible()
+
+
 @pytest.mark.parametrize("ocr, aviso", [
     (FakeOcr("texto lido"), "Páginas digitalizadas, lidas por OCR: 2."),
     (None, "Páginas digitalizadas, sem OCR: 2."),
