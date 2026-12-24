@@ -204,6 +204,7 @@ function itensDe(c) {
     })),
     ...c.partes.map((x) => ({
       ...comuns(x), objeto: "parte", tipo: "documento", valor: x.documento, original: x.documento,
+      nome: x.nome || "", papel: x.papel || "",
       titulo: `${x.nome || "Parte sem nome"}${x.papel ? ` (${x.papel})` : ""}`,
       validacao: x.validacao, sancoes: x.sancoes,
       semConsulta: !x.sancoes && c.score.risco_sancoes != null,
@@ -392,7 +393,7 @@ function cartao(item, irPara, atualizar) {
 
   function desenhar(editando) {
     const d = decisoes.get(item.id);
-    const novo = d && d.veredito === "corrigido";
+    const novo = d && "valor_novo" in d;
     caixa.classList.toggle("decidido", Boolean(d));
     const partes = [
       el("div", { class: "cabeca" }, el("h3", {}, item.titulo),
@@ -400,6 +401,8 @@ function cartao(item, irPara, atualizar) {
           `Ver página ${item.pagina}`)),
       el("p", { class: "valor" }, mostrar(item.tipo, novo ? d.valor_novo : item.valor)),
       novo && el("p", { class: "fraca" }, `Antes: ${mostrar(item.tipo, item.valor)}`),
+      d && d.nome && el("p", {}, `Nome: ${d.nome}`),
+      d && d.papel && el("p", {}, `Papel: ${d.papel}`),
       !novo && item.valor !== item.original
         && el("p", { class: "fraca" }, `O modelo disse: ${mostrar(item.tipo, item.original)}`),
       item.motivo
@@ -446,8 +449,42 @@ function cartao(item, irPara, atualizar) {
     const semFim = item.tipo === "meses" && marca();
     // Cláusula que não consta é "ausente"; nos demais, "não consta" é uma resposta própria.
     const nada = item.tipo !== "clausula" && marca();
+    const daParte = item.objeto === "parte" && {
+      nome: el("input", { id: `${id}-nome`, value: item.nome, maxlength: 300, autocomplete: "off" }),
+      papel: el("input", { id: `${id}-papel`, value: item.papel, maxlength: 300, autocomplete: "off" }),
+    };
+    const usarParte = () => {
+      const decisao = {};
+      for (const [chave, campo] of Object.entries(daParte)) {
+        const texto = campo.value.trim();
+        if (texto === item[chave]) continue;
+        if (!texto) {
+          erro.textContent = `Preencha o ${chave}.`;
+          campo.focus();
+          return;
+        }
+        decisao[chave] = texto;
+      }
+      if (nada.checked) decisao.valor_novo = null;
+      else if (entrada.value.trim()) decisao.valor_novo = ler(item.tipo, entrada.value);
+      if ("valor_novo" in decisao && decisao.valor_novo === undefined) {
+        erro.textContent = `Não entendi o valor. ${DICAS[item.tipo]}.`;
+        entrada.focus();
+        return;
+      }
+      if (decisao.valor_novo === item.valor) delete decisao.valor_novo;
+      if (Object.keys(decisao).length) decidir({ veredito: "corrigido", ...decisao });
+      else {
+        decidir({ veredito: "confirmado" });
+        avisar("Nada mudou, então a parte foi confirmada.");
+      }
+    };
     const usar = (evento) => {
       evento.preventDefault();
+      if (daParte) {
+        usarParte();
+        return;
+      }
       const valor = nada && nada.checked ? null
         : semFim && semFim.checked ? INDETERMINADO
         : opcoes ? entrada.value : ler(item.tipo, entrada.value);
@@ -460,11 +497,17 @@ function cartao(item, irPara, atualizar) {
       } else decidir({ veredito: "corrigido", valor_novo: valor });
     };
     return el("form", { class: "edicao", novalidate: true, onsubmit: usar },
-      el("label", { for: id }, opcoes ? "Valor correto" : `Valor correto. ${DICAS[item.tipo]}`),
+      daParte && [
+        el("label", { for: `${id}-nome` }, "Nome"), daParte.nome,
+        el("label", { for: `${id}-papel` }, "Papel no contrato"), daParte.papel,
+      ],
+      el("label", { for: id }, daParte ? `${DICAS.documento}. Em branco, fica como está`
+        : opcoes ? "Valor correto" : `Valor correto. ${DICAS[item.tipo]}`),
       entrada,
       semFim && el("label", { class: "opcao" }, semFim, SEM_FIM),
-      nada && el("label", { class: "opcao" }, nada, "Não consta no contrato"), erro,
-      el("div", { class: "acoes" }, el("button", { class: "forte" }, "Usar este valor"),
+      nada && el("label", { class: "opcao" }, nada,
+        daParte ? "O documento não consta no contrato" : "Não consta no contrato"), erro,
+      el("div", { class: "acoes" }, el("button", { class: "forte" }, daParte ? "Usar estes dados" : "Usar este valor"),
         el("button", { type: "button", class: "leve", onclick: () => desenhar(false) }, "Cancelar")));
   }
 

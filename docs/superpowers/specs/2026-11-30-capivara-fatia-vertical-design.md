@@ -531,6 +531,7 @@ e `faixa_minima_por` diz qual regra elevou a faixa. As regras ficam no YAML.
    antigo fica em `revisoes`, e a leitura do modelo, em `payload_llm`. CPF entra na trilha só
    mascarado. `validacoes_cadastrais` ganha `criado_em`, e vale a linha mais recente.
 9. **Limitação conhecida:** só o documento da parte pode ser corrigido; nome e papel, não.
+   Resolvida em D45.
 
 **D30 — Decisões da Tarefa 11 (2026-12-19).**
 
@@ -850,6 +851,18 @@ depois de um teste.
     pelo modelo de quadros e colunas digitalizados. Página deitada ou de cabeça para baixo não é
     corrigida, e quadros perdem linhas no OCR.
 
+**D45 — Nome e papel da parte também podem ser corrigidos (2026-12-24).** Resolve D29.9.
+
+1. **O item de revisão da parte ganha `nome` e `papel`**, opcionais. O que não vier fica como está, e
+   nenhum dos dois pode ficar vazio.
+2. **Corrigir o nome não consulta a Receita de novo.** A razão social já consultada é comparada com o
+   nome novo, e a divergência some ou aparece no score. Vale D29.6: só o documento volta à rede.
+3. **`revisoes.atributo`** diz qual dado a linha registra: `nome`, `papel` ou, se nulo, o valor
+   principal, que na parte é o documento. Toda revisão de parte deixa a linha do documento; nome e
+   papel só deixam linha quando mudam.
+4. **Nome de pessoa física continua cifrado**, e CPF digitado no nome entra na trilha mascarado.
+5. **Trocar o documento depois mantém o nome corrigido.** Antes, o nome voltaria ao da extração.
+
 ## 10. Modelo de dados da fatia
 
 Onze tabelas. Nomes de coluna seguem o diagrama da página onde ele existe, com as
@@ -867,7 +880,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 | `scores_risco` | `parte_id`, `contrato_id`+, `score_cadastral`, `score_judicial`, `score_sancoes`, `score_contratual`, `score_composto`, `faixa`, `breakdown` (jsonb), `data_calculo`, `valido_ate`, `versao_modelo_score`+, `hash_config_score`+ |
 | `alertas` | `contrato_id`, `tipo`, `data_alvo`, `data_limite`+, `origem_prazo_aviso`+, `status`, `canal` |
 | `sancoes` | `parte_id`, `cnpj`+, `data_consulta`, `registros` (jsonb)+, `falha`+, `criado_em`+ (D40) |
-| `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
+| `revisoes`+ | `contrato_id`, `usuario_id`, `objeto_tipo`, `objeto_id`, `atributo` (D45), `valor_antes`🔒, `valor_depois`🔒, `criado_em` |
 
 `+` = não está no diagrama da página. `🔒` = cifrado em repouso por D15.
 As colunas `score_*` guardam **risco** (D1), não saúde. Não criadas nesta fatia:

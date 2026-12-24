@@ -220,6 +220,7 @@ class Revisao(Base):
     usuario_id: Mapped[UUID] = fk("usuarios")
     objeto_tipo: Mapped[str] = mapped_column(ObjetoRevisado)
     objeto_id: Mapped[UUID]  # aponta para campo, cláusula ou parte, por isso sem FK
+    atributo: Mapped[str | None]  # "nome" ou "papel" da parte; nulo é o valor principal
     valor_antes: Mapped[Cifrado | None]
     valor_depois: Mapped[Cifrado | None]
     criado_em: Mapped[Momento] = mapped_column(server_default=sa.func.clock_timestamp())

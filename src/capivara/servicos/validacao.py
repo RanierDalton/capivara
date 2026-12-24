@@ -1,7 +1,7 @@
 """Validação cadastral das partes: dígito verificador local e consulta pública (D3, D9, D24)."""
 
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
 
@@ -111,6 +111,16 @@ def validar_parte(parte: ParteExtraida, cliente: ClienteCadastral) -> ResultadoV
         fonte="brasilapi", situacao=cadastro.situacao, data_consulta=cadastro.consultado_em,
         divergencias=divergencias, resultado_bruto=bruto,
     )
+
+
+def com_outro_nome(v: ResultadoValidacao, nome: str) -> ResultadoValidacao:
+    """Refaz só a comparação do nome, com a razão social já consultada."""
+    razao = v.resultado_bruto.get("razao_social")
+    if razao is None:  # não houve resposta da Receita para comparar
+        return v
+    outras = [d for d in v.divergencias if d != "razao_social"]
+    nome_diverge: list[Divergencia] = [] if razoes_equivalentes(nome, razao) else ["razao_social"]
+    return replace(v, divergencias=nome_diverge + outras)
 
 
 def _local_do_cep(cep: str, cliente: ClienteCadastral) -> dict[str, Any]:

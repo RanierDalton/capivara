@@ -298,6 +298,59 @@ def test_documento_digitado_errado_e_recusado(abrir_sessao):
     assert contrato(deps, cid).status == "aguardando_revisao"
 
 
+def trilha(deps, cid) -> dict:
+    return {r.atributo: (abrir(deps, cid, r.valor_antes), abrir(deps, cid, r.valor_depois))
+            for r in ler(deps, Revisao, cid) if r.objeto_tipo == "parte"}
+
+
+def test_corrigir_nome_refaz_a_comparacao_sem_ir_a_rede(abrir_sessao):
+    dados = extracoes.nda_completo()
+    dados["partes"][0]["nome_razao_social"] = "BETA SERVIÇOS S.A."  # o cadastro simulado é um só
+    dados["partes"][1]["nome_razao_social"] = "GAMA LTDA"
+    deps = deps_de_teste(abrir_sessao, dados)
+    deps = replace(deps, cadastro=FakeCadastral(
+        replace(deps.cadastro._cnpj, razao_social="BETA SERVIÇOS S.A.")))
+    cid = analisar(deps)
+    consultas = list(deps.cadastro.consultas)
+
+    def validacao():
+        with cliente_de(deps) as c:
+            return c.get(f"/contratos/{cid}").json()["partes"][1]["validacao"]
+
+    antes = validacao()
+    assert antes["detalhes"]["divergencias"] == ["razao_social"]
+    revisar_parte(deps, cid, veredito="corrigido", nome=" Beta Serviços SA ", papel="receptora única")
+    depois = validacao()
+    assert depois["detalhes"]["divergencias"] == []
+    assert depois["data_consulta"] == antes["data_consulta"]
+    assert deps.cadastro.consultas == consultas
+    assert scores(deps, cid)[0].score_cadastral > scores(deps, cid)[1].score_cadastral == 0
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    assert (parte.nome_razao_social, parte.papel_contrato, parte.cnpj) == (
+        "Beta Serviços SA", "receptora única", BETA)
+    assert trilha(deps, cid) == {
+        None: (BETA, BETA), "nome": ("GAMA LTDA", "Beta Serviços SA"),
+        "papel": ("receptora", "receptora única")}
+
+
+def test_corrigir_o_documento_depois_nao_traz_o_nome_antigo_de_volta(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    revisar_parte(deps, cid, veredito="corrigido", nome="BETA NOVA S.A.")
+    revisar_parte(deps, cid, veredito="corrigido", valor_novo=BETA)
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    assert (parte.nome_razao_social, parte.cnpj) == ("BETA NOVA S.A.", BETA)
+
+
+def test_nome_de_pessoa_corrigido_continua_cifrado(abrir_sessao):
+    deps, cid = com_cnpj_trocado(abrir_sessao)
+    revisar_parte(deps, cid, veredito="corrigido", valor_novo="12345678909")
+    revisar_parte(deps, cid, veredito="corrigido", nome="Maria 123.456.789-09")
+    parte = max(ler(deps, Parte, cid), key=lambda p: p.ordem)
+    assert parte.nome_razao_social is None and parte.cpf_mascarado == "***.***.789-09"
+    assert abrir(deps, cid, parte.nome_cifrado).startswith("Maria")
+    assert trilha(deps, cid)["nome"][1] == "Maria ***.***.789-09"
+
+
 def test_revisao_reusa_as_sancoes_e_so_consulta_o_documento_corrigido(abrir_sessao):
     deps, _ = com_cnpj_trocado(abrir_sessao)
     deps = replace(deps, sancoes=FakeSancoes({BB: [sancao(BB)]}))
@@ -384,6 +437,13 @@ def test_item_ambiguo_e_recusado_na_entrada():
         ItemRevisao(**base, veredito="corrigido")
     with pytest.raises(ValidationError):  # confirmar trazendo outro valor
         ItemRevisao(**base, veredito="confirmado", valor_novo="1")
+    with pytest.raises(ValidationError):  # campo não tem nome
+        ItemRevisao(**base, veredito="corrigido", valor_novo="1", nome="X")
+    parte = {"objeto_tipo": "parte", "objeto_id": uuid4()}
+    for errado in ({"veredito": "confirmado", "nome": "X"}, {"veredito": "corrigido", "nome": " "},
+                   {"veredito": "corrigido", "papel": None}):
+        with pytest.raises(ValidationError):
+            ItemRevisao(**parte, **errado)
 
 
 # --- rota ---
