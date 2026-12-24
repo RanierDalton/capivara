@@ -203,7 +203,6 @@ Depois, o sistema passou a distinguir "por tempo indeterminado" de "não consta"
 - CPF tem só o dígito verificador conferido, porque não há fonte pública que o confirme.
 - PDF digitalizado só é lido com o Tesseract instalado. Sem ele, termina em erro, antes de gastar com o modelo. Se só parte das páginas for digitalizada, a análise segue e a tela avisa quais não puderam ser conferidas.
 - Só NDA, e nenhum alerta é enviado: eles ficam gravados.
-- Na revisão, só o documento da parte pode ser corrigido; nome e papel, não.
 
 ## Fontes que o Capivara não consulta, e por quê
 

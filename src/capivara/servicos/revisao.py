@@ -6,16 +6,17 @@ O que o modelo disse nunca é sobrescrito, e cada veredito deixa uma linha em `r
 from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC
-from typing import Literal, Self, get_args
+from typing import Annotated, Literal, Self, get_args
 from uuid import UUID
 
 import sqlalchemy as sa
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, StringConstraints, model_validator
 from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session, aliased
 
 from capivara.adapters.transparencia import ConsultaSancoes
 from capivara.crypto.envelope import cifrar_texto, decifrar_texto, desembrulhar
+from capivara.crypto.pii import mascarar_cpf_em_texto
 from capivara.db.models import (
     Alerta, AnaliseClausula, CampoExtraido, ConsultaDeSancoes, Contrato, Parte, Revisao,
     ValidacaoCadastral,
@@ -29,7 +30,7 @@ from capivara.servicos.pipeline import Deps, identidade, linha_de_score, linha_d
 from capivara.servicos.sancoes import consultar_sancoes, da_linha, para_linha
 from capivara.servicos.score import Score, calcular
 from capivara.servicos.validacao import (
-    ResultadoValidacao, cnpj_valido, cpf_valido, normalizar_documento, validar_parte,
+    ResultadoValidacao, cnpj_valido, com_outro_nome, cpf_valido, normalizar_documento, validar_parte,
 )
 
 # Vigência, renovação e multa (D6). Inclui os dois que o código não sabe conferir (D22).
@@ -41,12 +42,14 @@ Motivo = Literal["critico", "nao_ancorado", "diverge", "ambigua"]
 Presenca = Literal["presente", "ausente", "ambigua"]
 TipoObjeto = Literal["campo", "clausula", "parte"]
 Objeto = CampoExtraido | AnaliseClausula | Parte
+Texto = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
 class ItemRevisao(BaseModel):
     """Um veredito. Em `corrigido`, `valor_novo: null` quer dizer "não consta no contrato".
 
-    Numa parte, o valor é o documento: CNPJ ou CPF.
+    Numa parte, o valor é o documento: CNPJ ou CPF. Nome e papel vão à parte, e o que não
+    vier fica como está.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -55,15 +58,24 @@ class ItemRevisao(BaseModel):
     objeto_id: UUID
     veredito: Literal["confirmado", "corrigido"]
     valor_novo: str | None = None
+    nome: Texto | None = None
+    papel: Texto | None = None
 
     @model_validator(mode="after")
     def _valor_combina_com_o_veredito(self) -> Self:
+        da_parte = self.nome is not None or self.papel is not None
+        if da_parte and (self.objeto_tipo != "parte" or self.veredito != "corrigido"):
+            raise ValueError("nome e papel só valem para parte corrigida")
         # Esquecer `valor_novo` não pode ser lido como "não consta".
-        if self.veredito == "corrigido" and "valor_novo" not in self.model_fields_set:
+        if self.veredito == "corrigido" and not (self.troca_valor or da_parte):
             raise ValueError("item corrigido precisa de valor_novo")
         if self.veredito == "confirmado" and self.valor_novo is not None:
             raise ValueError("item confirmado não aceita valor_novo")
         return self
+
+    @property
+    def troca_valor(self) -> bool:
+        return "valor_novo" in self.model_fields_set
 
 
 @dataclass(frozen=True)
@@ -158,22 +170,25 @@ def _consultar_partes(
     contrato_id: UUID, itens: Sequence[ItemRevisao], deps: Deps
 ) -> PartesNovas:
     """Valida os documentos corrigidos antes de abrir a transação, porque vai à rede."""
-    corrigidas = {i.objeto_id: i.valor_novo for i in itens
-                  if i.objeto_tipo == "parte" and i.veredito == "corrigido"}
+    corrigidas = {i.objeto_id: i for i in itens
+                  if i.objeto_tipo == "parte" and i.veredito == "corrigido" and i.troca_valor}
     if not corrigidas:
         return {}
     with deps.abrir_sessao() as s:
         contrato = s.get(Contrato, contrato_id)
         if contrato is None or contrato.dek_embrulhada is None or contrato.payload_llm is None:
             return {}  # `revisar` recusa com o motivo certo
-        # Nome e CEP vêm da extração original: o CEP não tem coluna.
-        original = ExtracaoNDA.model_validate_json(decifrar_texto(
-            contrato.payload_llm, desembrulhar(contrato.dek_embrulhada, deps.chaves)))
-        ordens = {p.id: p.ordem for p in _do_contrato(s, Parte, contrato_id) if p.id in corrigidas}
-    novas = {
-        id_: _com_documento(original.partes[ordem], corrigidas[id_], f"parte_{ordem + 1}")
-        for id_, ordem in ordens.items()
-    }
+        dek = desembrulhar(contrato.dek_embrulhada, deps.chaves)
+        # O CEP só existe na extração original. O nome pode já ter sido corrigido.
+        original = ExtracaoNDA.model_validate_json(decifrar_texto(contrato.payload_llm, dek))
+        novas = {
+            p.id: _com_documento(
+                original.partes[p.ordem].model_copy(
+                    update={"nome_razao_social": corrigidas[p.id].nome or _nome_da_parte(p, dek)}),
+                corrigidas[p.id].valor_novo, _nome(p),
+            )
+            for p in _do_contrato(s, Parte, contrato_id) if p.id in corrigidas
+        }
     return {
         id_: (p, validar_parte(p, deps.cadastro), consultar_sancoes(p, deps.sancoes))
         for id_, p in novas.items()
@@ -204,22 +219,31 @@ def _aplicar(
         objeto = por_id.pop((item.objeto_tipo, item.objeto_id), None)
         if objeto is None:
             raise ItemInvalido(f"item repetido ou de outro contrato: {item.objeto_id}")
-        antes = _valor(objeto, dek)
+        antes = _valores(objeto, dek)
         if item.veredito == "corrigido":
-            if isinstance(objeto, Parte):
-                _trocar_documento(s, objeto, *partes_novas[objeto.id], dek, pepper)
-            else:
+            if not isinstance(objeto, Parte):
                 _corrigir(objeto, item.valor_novo, dek)
-        depois = _valor(objeto, dek)
+            else:
+                if item.troca_valor:
+                    _trocar_documento(s, objeto, *partes_novas[objeto.id], dek, pepper)
+                elif item.nome:
+                    _trocar_nome(s, objeto, item.nome, dek)
+                if item.papel:
+                    objeto.papel_contrato = mascarar_cpf_em_texto(item.papel)
+        depois = _valores(objeto, dek)
         objeto.revisado_por_humano = True
         objeto.revisor_id = usuario_id
         objeto.revisado_em = sa.func.now()
-        s.add(Revisao(
-            contrato_id=contrato_id, usuario_id=usuario_id, objeto_tipo=item.objeto_tipo,
-            objeto_id=objeto.id,
-            valor_antes=None if antes is None else cifrar_texto(antes, dek),
-            valor_depois=None if depois is None else cifrar_texto(depois, dek),
-        ))
+        s.add_all(
+            Revisao(
+                contrato_id=contrato_id, usuario_id=usuario_id, objeto_tipo=item.objeto_tipo,
+                objeto_id=objeto.id, atributo=atributo,
+                valor_antes=None if antes[atributo] is None else cifrar_texto(antes[atributo], dek),
+                valor_depois=None if valor is None else cifrar_texto(valor, dek),
+            )
+            # O valor principal sempre deixa linha; nome e papel, só quando mudam.
+            for atributo, valor in depois.items() if atributo is None or valor != antes[atributo]
+        )
 
 
 def _corrigir(objeto: CampoExtraido | AnaliseClausula, valor: str | None, dek: bytes) -> None:
@@ -246,6 +270,36 @@ def _trocar_documento(
         s.add(linha_de_validacao(parte.id, validacao))
     if sancoes is not None:
         s.add(para_linha(parte.id, *sancoes))
+
+
+def _trocar_nome(s: Session, parte: Parte, nome: str, dek: bytes) -> None:
+    # Fica na coluna em que já estava: em claro só o nome que é, com certeza, de empresa.
+    if parte.nome_razao_social is not None:
+        parte.nome_razao_social = mascarar_cpf_em_texto(nome)
+    else:
+        parte.nome_cifrado = cifrar_texto(nome, dek)
+    atual = s.scalar(
+        sa.select(ValidacaoCadastral).where(ValidacaoCadastral.parte_id == parte.id)
+        .order_by(ValidacaoCadastral.criado_em.desc()).limit(1)
+    )
+    if atual is not None and parte.parte_ref:
+        s.add(linha_de_validacao(parte.id, com_outro_nome(_validacao(atual), nome)))
+
+
+def _nome_da_parte(parte: Parte, dek: bytes) -> str | None:
+    if parte.nome_cifrado is not None:
+        return decifrar_texto(parte.nome_cifrado, dek)
+    return parte.nome_razao_social
+
+
+def _valores(objeto: Objeto, dek: bytes) -> dict[str | None, str | None]:
+    """O que a trilha guarda, por atributo. A chave nula é o valor principal."""
+    valores: dict[str | None, str | None] = {None: _valor(objeto, dek)}
+    if isinstance(objeto, Parte):
+        nome = _nome_da_parte(objeto, dek)
+        valores["nome"] = None if nome is None else mascarar_cpf_em_texto(nome)
+        valores["papel"] = objeto.papel_contrato
+    return valores
 
 
 def _valor(objeto: Objeto, dek: bytes) -> str | None:

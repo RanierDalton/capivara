@@ -196,13 +196,21 @@ def test_correcoes_chegam_ao_banco_no_formato_certo(em_revisao):
     p.get_by_text("Partes (2)").click()
     parte = item(p, "BETA SERVIÇOS S.A. (receptora)")
     clicar(parte, "Corrigir")
-    parte.get_by_role("textbox").fill("99.777")
-    clicar(parte, "Usar este valor")
+    parte.get_by_label("CNPJ ou CPF completo").fill("99.777")
+    clicar(parte, "Usar estes dados")
     expect(parte.get_by_role("alert")).to_contain_text("CNPJ ou CPF completo")
-    clicar(parte, "Cancelar")
+    parte.get_by_label("CNPJ ou CPF completo").fill("")
+    parte.get_by_label("Papel no contrato").fill(" ")
+    clicar(parte, "Usar estes dados")
+    expect(parte.get_by_role("alert")).to_contain_text("Preencha o papel")
+    parte.get_by_label("Papel no contrato").fill("reveladora e receptora")
+    parte.get_by_label("Nome").fill("BETA SERVICOS SA")
+    clicar(parte, "Usar estes dados")
+    expect(parte).to_contain_text("Nome: BETA SERVICOS SA")
+    expect(parte).to_contain_text("99.777.555/0001-01")  # o documento não mudou
 
     confirmar_o_que_falta(p)
-    expect(p.get_by_text(", mais 1")).to_be_visible()
+    expect(p.get_by_text(", mais 2")).to_be_visible()
     concluir(p).click()
     expect(p.get_by_text("Revisão registrada. O risco foi de")).to_be_visible()
 
@@ -215,7 +223,9 @@ def test_correcoes_chegam_ao_banco_no_formato_certo(em_revisao):
     assert campo(salvo, "vigencia_meses")["valor"] == "24"
     [foro_salvo] = [c for c in salvo["clausulas"] if c["clausula_tipo"] == "foro"]
     assert foro_salvo["presente"] == "ausente"
-    assert salvo["partes"][1]["documento"] == "99777555000101"
+    beta = salvo["partes"][1]
+    assert (beta["nome"], beta["papel"], beta["documento"]) == (
+        "BETA SERVICOS SA", "reveladora e receptora", "99777555000101")
     p.get_by_text("Prazos e valores (8)").click()
     expect(item(p, "Multa")).to_contain_text("O modelo disse: R$ 50.000,00")
 
