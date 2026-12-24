@@ -838,7 +838,8 @@ depois de um teste.
    semelhança deixaria passar "3.200.009" por "3.200.000".
 6. **`paginas_ocr` guarda quais páginas foram lidas assim**, e a tela avisa para conferir os valores.
 7. **O OCR é opcional.** Sem o Tesseract, o PDF digitalizado termina em erro, com o motivo, e o misto
-   segue como antes. `TESSERACT_CMD` errado falha na subida.
+   segue: `paginas_nao_lidas` guarda as páginas sem leitura, e a tela avisa que as citações delas não
+   puderam ser conferidas (2026-12-24). `TESSERACT_CMD` errado falha na subida.
 8. **Imagem e texto passam por pipe**, sem arquivo temporário: em disco, o contrato ficaria legível
    fora da cifra. O PDFium não aceita duas threads, então há uma trava em volta dele.
 9. **O modelo leu bem as imagens (2026-12-23).** Foram 3 chamadas ao `gemini-helium`, US$ 0,106 no
@@ -858,7 +859,7 @@ correções de D13 e as adições de D14/D15 marcadas.
 |---|---|
 | `organizacoes` | `nome`, `cnpj` |
 | `usuarios` | `organizacao_id`, `nome`, `email`, `papel` |
-| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `paginas_ocr`+ (D44), `payload_llm`+🔒, `erro_motivo`+, `marca_arquivo`+ (D42) |
+| `contratos` | `organizacao_id`, `tipo`, `arquivo_url` (chave do blob), `data_upload`, `status`, `retencao_ate`+, `dek_embrulhada`+, `texto_gabarito`+🔒, `paginas_ocr`+ e `paginas_nao_lidas`+ (D44), `payload_llm`+🔒, `erro_motivo`+, `marca_arquivo`+ (D42) |
 | `partes` | `contrato_id`, `tipo_pessoa`, `nome_razao_social` (só PJ), `nome_cifrado`+🔒 (só PF), `papel_contrato`, `cnpj`, `cpf_mascarado`+, `cpf_hash`+, `parte_ref`+, `trecho_fonte`+🔒, `pagina`+, `ancoragem`+ |
 | `campos_extraidos`+ | `contrato_id`, `campo`, `valor_extraido`🔒, `valor_corrigido`🔒, `trecho_fonte`🔒, `pagina`, `ancoragem`, `conferencia`+, `revisado_por_humano`, `revisor_id`, `revisado_em` |
 | `validacoes_cadastrais` | `parte_id`, `fonte`, `situacao`, `data_consulta`, `resultado_bruto` (jsonb) |

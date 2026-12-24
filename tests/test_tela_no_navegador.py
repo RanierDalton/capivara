@@ -279,14 +279,19 @@ def test_consulta_de_sancoes_incompleta_nao_parece_limpa(em_revisao):
     expect(acme).not_to_contain_text("Nenhuma sanção")
 
 
-def test_contrato_digitalizado_avisa_que_foi_lido_por_ocr(abrir):
+@pytest.mark.parametrize("ocr, aviso", [
+    (FakeOcr("texto lido"), "Páginas digitalizadas, lidas por OCR: 2."),
+    (None, "Páginas digitalizadas, sem OCR: 2."),
+])
+def test_contrato_digitalizado_avisa_se_foi_lido_por_ocr(abrir, ocr, aviso):
     t = abrir()
     pdf = ndas.escanear(ndas.nda_completo(), paginas={2})
-    deps = replace(t.deps, ocr=FakeOcr("texto lido"))
+    deps = replace(t.deps, ocr=ocr)
     cid = receber(pdf, "NDA", deps)
     processar(cid, deps)
     t.pagina.goto(f"{t.url}/#/contratos/{cid}")
-    expect(t.pagina.get_by_text("Páginas digitalizadas, lidas por OCR: 2.")).to_be_visible()
+    expect(t.pagina.get_by_text("Páginas digitalizadas")).to_have_count(1)
+    expect(t.pagina.get_by_text(aviso)).to_be_visible()
 
 
 def test_desfazer_bloqueia_a_conclusao_de_novo(em_revisao):

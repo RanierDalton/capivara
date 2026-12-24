@@ -198,13 +198,13 @@ def _analisar(contrato_id: UUID, chave: str, dek_embrulhada: bytes, deps: Deps) 
     dek = desembrulhar(dek_embrulhada, deps.chaves)
     pdf = decifrar(deps.blob.get(chave), dek)
     # Antes do LLM: PDF que não dá para conferir não gasta token.
-    texto, paginas_ocr = ler_texto(pdf, deps.ocr)
+    texto, paginas_ocr, paginas_nao_lidas = ler_texto(pdf, deps.ocr)
     resultado = deps.extrator.extrair(pdf)
     with deps.abrir_sessao() as s, s.begin():
         # Gravado à parte: a resposta já foi paga, e não se perde se algo adiante falhar.
         if not _atualizar_em_andamento(
             s, contrato_id, texto_gabarito=cifrar_texto(texto, dek),
-            paginas_ocr=paginas_ocr,
+            paginas_ocr=paginas_ocr, paginas_nao_lidas=paginas_nao_lidas,
             payload_llm=cifrar_texto(resultado.payload_bruto, dek),
         ):
             return

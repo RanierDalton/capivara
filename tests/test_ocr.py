@@ -31,17 +31,23 @@ def citacoes(o) -> list[str]:
 
 def test_pdf_com_texto_nao_passa_pelo_ocr():
     ocr = FakeOcr("lixo")
-    assert ler_texto(ndas.nda_completo(), ocr) == (extrair_texto(ndas.nda_completo()), [])
+    assert ler_texto(ndas.nda_completo(), ocr) == (extrair_texto(ndas.nda_completo()), [], [])
     assert ocr.pedidas == []
 
 
 def test_so_a_pagina_digitalizada_passa_pelo_ocr():
     ocr = FakeOcr("texto lido")
     pdf = ndas.escanear(ndas.nda_completo(), paginas={2}, carimbo="Assinado eletronicamente")
-    texto, paginas = ler_texto(pdf, ocr)
-    assert ocr.pedidas == [1] and paginas == [2]
+    texto, paginas, nao_lidas = ler_texto(pdf, ocr)
+    assert ocr.pedidas == [1] and paginas == [2] and nao_lidas == []
     # O carimbo da assinatura é texto de verdade e não pode esconder que a página é uma foto.
     assert "ACME TECNOLOGIA" in texto and texto.endswith("texto lido") and "Assinado" in texto
+
+
+def test_sem_ocr_a_pagina_digitalizada_e_apontada():
+    texto, paginas, nao_lidas = ler_texto(ndas.escanear(ndas.nda_completo(), paginas={2}), None)
+    assert "ACME TECNOLOGIA" in texto and paginas == [] and nao_lidas == [2]
+    assert ler_texto(ndas.nda_completo(), None)[2] == []
 
 
 @pytest.mark.parametrize("ocr, motivo", [
@@ -77,7 +83,7 @@ def test_caminho_errado_falha_na_subida(monkeypatch):
 @com_tesseract
 @pytest.mark.parametrize("angulo", [0, 1.5, -3])
 def test_citacoes_sobrevivem_a_digitalizacao(angulo):
-    texto, paginas = ler_texto(ndas.escanear(ndas.nda_completo(), angulo=angulo), ocr_real)
+    texto, paginas, _ = ler_texto(ndas.escanear(ndas.nda_completo(), angulo=angulo), ocr_real)
     assert paginas == [1, 2]
     todas = citacoes(extracoes.nda_completo())
     achadas = [c for c in todas if verificar_ancoragem(c, texto) == "ancorado"]
