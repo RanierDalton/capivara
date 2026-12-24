@@ -36,18 +36,29 @@ def test_pdf_com_texto_nao_passa_pelo_ocr():
 
 
 def test_so_a_pagina_digitalizada_passa_pelo_ocr():
-    ocr = FakeOcr("texto lido")
+    ocr = FakeOcr("texto lido " * 30)
     pdf = ndas.escanear(ndas.nda_completo(), paginas={2}, carimbo="Assinado eletronicamente")
     texto, paginas, nao_lidas = ler_texto(pdf, ocr)
     assert ocr.pedidas == [1] and paginas == [2] and nao_lidas == []
     # O carimbo da assinatura é texto de verdade e não pode esconder que a página é uma foto.
-    assert "ACME TECNOLOGIA" in texto and texto.endswith("texto lido") and "Assinado" in texto
+    assert "ACME TECNOLOGIA" in texto and texto.endswith("texto lido ") and "Assinado" in texto
 
 
 def test_sem_ocr_a_pagina_digitalizada_e_apontada():
     texto, paginas, nao_lidas = ler_texto(ndas.escanear(ndas.nda_completo(), paginas={2}), None)
     assert "ACME TECNOLOGIA" in texto and paginas == [] and nao_lidas == [2]
     assert ler_texto(ndas.nda_completo(), None)[2] == []
+
+
+def test_pagina_que_o_ocr_quase_nao_leu_nao_conta_como_lida():
+    class LeSoAPrimeira(FakeOcr):
+        def ler(self, pdf, paginas):
+            return ["São Paulo, 1º de dezembro de 2026.", "borrão"]
+
+    pdf = ndas.escanear(ndas.nda_completo(), carimbo="Assinado eletronicamente. " * 5)
+    texto, lidas, nao_lidas = ler_texto(pdf, LeSoAPrimeira(""))
+    assert (lidas, nao_lidas) == ([1], [2])  # página curta, mas legível, não dá alarme falso
+    assert "borrão" in texto  # o pouco que saiu ainda serve para conferir
 
 
 @pytest.mark.parametrize("ocr, motivo", [

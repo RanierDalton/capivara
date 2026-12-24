@@ -171,7 +171,7 @@ class ContratoSaida(BaseModel):
     erro_motivo: str | None
     data_upload: datetime
     paginas_ocr: list[int]  # nelas, o texto que confere as citações veio de OCR
-    paginas_nao_lidas: list[int]  # digitalizadas, sem OCR: nada nelas foi conferido
+    paginas_nao_lidas: list[int]  # digitalizadas, sem OCR ou que ele quase não leu
     partes: list[ParteSaida]
     campos: list[CampoSaida]
     clausulas: list[ClausulaSaida]

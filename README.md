@@ -78,7 +78,7 @@ winget install --interactive UB-Mannheim.TesseractOCR
 
 Durante a instalação, marque "Portuguese" em "Additional language data". Depois, ponha o caminho em `TESSERACT_CMD`, no `.env`, e reinicie a API. No Ubuntu, instale `tesseract-ocr` e `tesseract-ocr-por`.
 
-A tela avisa quais páginas foram lidas por OCR. Ele erra letras e números, e cada diferença vira um item para conferir: em digitalizações simuladas, todas as citações corretas foram reconhecidas nas páginas boas, e cerca de três em quatro nas ruins.
+A tela avisa quais páginas foram lidas por OCR e em quais ele leu pouco ou nada. Ele erra letras e números, e cada diferença vira um item para conferir: em digitalizações simuladas, todas as citações corretas foram reconhecidas nas páginas boas, e cerca de três em quatro nas ruins.
 
 ### Prazo de retenção (opcional)
 
@@ -227,7 +227,7 @@ Pesquisadas em dezembro de 2026. Elas existem, e algumas acrescentariam informa�
 
 - **O Gemini pode recusar um contrato feito de texto padrão** (`RECITATION`). Uma segunda tentativa com citações curtas resolveu o único caso visto. Se ela também falhar, a análise termina em erro.
 - **Sigilo sem fim só para parte das informações não aparece no campo.** Se o contrato dá dez anos e abre exceção para segredos de negócio, a tela mostra só os dez anos.
-- **O OCR não foi testado em papel de verdade.** As digitalizações são simuladas. Nelas, o `gemini-helium` acertou tudo em 3 chamadas, com o mesmo NDA curto em qualidade boa, inclinada e ruim; na ruim, o OCR mandou uma citação correta para conferência. Quadros perdem linhas no OCR, e página deitada não é corrigida.
+- **O OCR não foi testado em papel de verdade.** As digitalizações são simuladas. Nelas, o `gemini-helium` acertou tudo em 3 chamadas, com o mesmo NDA curto em qualidade boa, inclinada e ruim; na ruim, o OCR mandou uma citação correta para conferência. Quadros perdem linhas no OCR. Página deitada ou de cabeça para baixo não é corrigida e aparece como lida, embora o texto saia embaralhado.
 - **Só o mesmo arquivo é reconhecido.** O mesmo contrato salvo ou digitalizado de novo é analisado e pago outra vez.
 - **A chave mestra fica em variável de ambiente.** Não equivale a um KMS. Quem lê o `.env` e o banco lê os contratos. Perder a chave é perder todos eles.
 - **A consulta de sanções foi testada só com respostas simuladas.** Falta confirmar com a chave o formato do CNPJ que a API aceita, se a busca pela matriz traz as filiais e o limite de uso.

@@ -82,7 +82,7 @@ class Contrato(Base):
     dek_embrulhada: Mapped[Cifrado | None]  # nula depois do expurgo
     texto_gabarito: Mapped[Cifrado | None]
     paginas_ocr: Mapped[list[int] | None] = mapped_column(JSONB)  # lidas por OCR (D44)
-    paginas_nao_lidas: Mapped[list[int] | None] = mapped_column(JSONB)  # sem OCR instalado
+    paginas_nao_lidas: Mapped[list[int] | None] = mapped_column(JSONB)  # sem OCR, ou ele leu quase nada
     payload_llm: Mapped[Cifrado | None]
     marca_arquivo: Mapped[str | None]  # HMAC do PDF; nula depois do expurgo (D42)
 
